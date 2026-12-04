@@ -9,7 +9,7 @@
     "invalidCode": "Eso no parece un código de reunión. Los códigos son como abc-defg-hij.",
     "recent": "Reuniones recientes",
     "notConfigured": "Meet aún no está configurado",
-    "notConfiguredHint": "Pide a tu administrador que conecte un servidor LiveKit (LIVEKIT_URL, LIVEKIT_API_KEY y LIVEKIT_API_SECRET).",
+    "notConfiguredHint": "Pide a tu administrador que conecte un servidor SFU.",
     "backToMeet": "Volver a Meet",
     "readyToJoin": "¿Listo para unirte?",
     "joiningAs": "Entrarás como {name}",
