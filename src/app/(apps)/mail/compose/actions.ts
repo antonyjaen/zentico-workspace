@@ -56,8 +56,18 @@ export async function discardDraftAction(draftId: string | null, account?: strin
   return r;
 }
 
+/** Seconds the server holds a message sent from the composer, so it can be undone. */
+const UNDO_SECONDS = 10;
+
 export async function sendAction(input: unknown, draftId: string | null, draftAccount?: string | null) {
-  const r = await run(() => compose.sendMessage(input, draftId, accountArg(draftAccount)));
+  const r = await run(() => compose.sendMessage(input, draftId, accountArg(draftAccount), UNDO_SECONDS));
+  revalidatePath("/mail", "layout");
+  return r;
+}
+
+/** Undo send: cancels a held submission; returns the draft id to reopen. */
+export async function cancelSendAction(held: unknown) {
+  const r = await run(() => compose.cancelSend(held));
   revalidatePath("/mail", "layout");
   return r;
 }

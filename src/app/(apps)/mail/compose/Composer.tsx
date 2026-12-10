@@ -5,9 +5,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Address, ComposeAttachment, ComposePrefill, Identity, QuotedOriginal } from "@/lib/mail-compose";
+import type { Address, ComposeAttachment, ComposePrefill, HeldSubmission, Identity, QuotedOriginal } from "@/lib/mail-compose";
 import { composeHref, parseCompose } from "../hrefs";
-import { discardDraftAction, loadCompose, saveDraftAction, sendAction } from "./actions";
+import { cancelSendAction, discardDraftAction, loadCompose, saveDraftAction, sendAction } from "./actions";
 import { parseRecipients, RecipientField, toRecipient, type Recipient } from "./RecipientField";
 import { RichEditor } from "./RichEditor";
 import { escapeHtml, htmlToText, sanitizeHtml, SIGNATURE_ATTR, textToHtml } from "./sanitize";
@@ -26,11 +26,12 @@ export function Composer() {
   // Mailbox account being viewed (shared or another signed-in account); validated server-side.
   const account = params.get("account");
   const parsed = parseCompose(value);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const [undoing, setUndoing] = useState(false);
 
   useEffect(() => {
     if (!toast) return;
-    const id = setTimeout(() => setToast(null), 4000);
+    const id = setTimeout(() => setToast(null), toast.held ? UNDO_VISIBLE_MS : 4000);
     return () => clearTimeout(id);
   }, [toast]);
 
@@ -40,6 +41,20 @@ export function Composer() {
     const qs = next.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }, [params, pathname, router]);
+
+  const undo = async (held: HeldSubmission) => {
+    if (undoing) return;
+    setUndoing(true);
+    const r = await cancelSendAction(held).catch(() => null);
+    setUndoing(false);
+    if (!r?.ok) return setToast({ text: r ? r.error : t("errors.undoFailed") });
+    setToast(null);
+    // Reopen the message as a draft. A non-default mailbox view reads it from the sending account.
+    const next = new URLSearchParams(params.toString());
+    next.set("compose", `draft:${r.data}`);
+    if (next.has("account")) next.set("account", held.accountId);
+    router.replace(`${pathname}?${next}`, { scroll: false });
+  };
 
   const qs = params.toString();
   // Phone compose button: on lists only (threads have reply buttons, settings has its own forms).
@@ -52,8 +67,8 @@ export function Composer() {
           value={value}
           account={account}
           onClose={close}
-          onDone={(msg) => {
-            setToast(msg);
+          onDone={(text, held) => {
+            setToast({ text, held });
             close();
           }}
         />
@@ -71,14 +86,33 @@ export function Composer() {
       {toast && (
         <div
           role="status"
-          className="pop fixed bottom-4 left-1/2 z-50 -translate-x-1/2 px-4 py-2.5 text-[13px] text-ink"
+          className="pop fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 px-4 py-2.5 text-[13px] text-ink"
         >
-          {toast}
+          {toast.text}
+          {toast.held && (
+            <button
+              type="button"
+              onClick={() => void undo(toast.held!)}
+              disabled={undoing}
+              className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline disabled:opacity-60"
+            >
+              {undoing && <Loader2 size={13} className="animate-spin" aria-hidden />}
+              {t("undo")}
+            </button>
+          )}
         </div>
       )}
     </>
   );
 }
+
+type Toast = { text: string; held?: HeldSubmission | null };
+
+/**
+ * How long "Undo" stays on screen. The server holds the message UNDO_SECONDS (10 s) from submission
+ * (compose/actions.ts); the button goes away a little earlier so a click never races delivery.
+ */
+const UNDO_VISIBLE_MS = 8000;
 
 type Upload = {
   key: string;
@@ -124,7 +158,7 @@ function ComposerPanel({
   value: string;
   account: string | null;
   onClose: () => void;
-  onDone: (message: string) => void;
+  onDone: (message: string, held?: HeldSubmission | null) => void;
 }) {
   const t = useTranslations("compose");
   const locale = useLocale();
@@ -363,7 +397,7 @@ function ComposerPanel({
     const body = payload(true);
     const r = await sendAction(body, draftId.current, draftAccount.current).catch(() => null);
     if (r?.ok && r.data.ok) {
-      onDone(t("sent"));
+      onDone(t("sent"), r.data.held);
       return;
     }
     if (r?.ok && !r.data.ok && r.data.draftId !== draftId.current) {

@@ -10,6 +10,7 @@
     "sending": "Sending…",
     "sendHint": "Send (Ctrl/⌘ + Enter)",
     "sent": "Message sent",
+    "undo": "Undo",
     "discarded": "Draft discarded",
     "attach": "Attach files",
     "dropFiles": "Drop files to attach",
@@ -51,6 +52,7 @@
     },
     "errors": {
       "noRecipients": "Add at least one recipient.",
+      "undoFailed": "Couldn't undo the send.",
       "invalidRecipients": "Fix the invalid email addresses before sending.",
       "uploading": "Wait for attachments to finish uploading.",
       "noIdentity": "No sending identity is available for this account.",

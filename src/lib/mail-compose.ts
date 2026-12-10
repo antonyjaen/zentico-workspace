@@ -524,16 +524,25 @@ export async function discardDraft(draftId: unknown, account?: unknown): Promise
   await jmap([["Email/set", { accountId, destroy: [id] }, "d"]]);
 }
 
+/** Longest "undo send" window a caller may ask for (seconds). */
+export const MAX_UNDO_SECONDS = 60;
+
+/** A submission held by the server (FUTURERELEASE) that cancelSend can still stop. */
+export type HeldSubmission = { id: string; accountId: string; emailId: string };
+
 /**
  * Sends: creates the final message in Drafts (replacing the previous draft version) and submits
  * it; on success the server moves it to Sent and clears $draft. Bcc recipients only go in the
- * SMTP envelope, never in the delivered headers.
+ * SMTP envelope, never in the delivered headers. `holdFor` (seconds, up to MAX_UNDO_SECONDS) asks
+ * the server to hold delivery (RFC 4865 HOLDFOR) so the send can be undone with cancelSend.
  */
 export async function sendMessage(
   raw: unknown,
   previousId: unknown,
   previousAccount?: unknown,
-): Promise<{ ok: true } | { ok: false; error: string; draftId: string | null }> {
+  holdFor = 0,
+): Promise<{ ok: true; held: HeldSubmission | null } | { ok: false; error: string; draftId: string | null }> {
+  if (!Number.isInteger(holdFor) || holdFor < 0 || holdFor > MAX_UNDO_SECONDS) fail("Invalid undo window");
   const input = validateInput(raw);
   const prev = cleanDraftId(previousId);
   const rcpt = [...input.to, ...input.cc, ...input.bcc];
@@ -575,7 +584,7 @@ export async function sendMessage(
               identityId: identity.id,
               emailId: created.id,
               envelope: {
-                mailFrom: { email: identity.email, parameters: null },
+                mailFrom: { email: identity.email, parameters: holdFor ? { HOLDFOR: String(holdFor) } : null },
                 rcptTo: rcpt.map((email) => ({ email, parameters: null })),
               },
             },
@@ -587,12 +596,41 @@ export async function sendMessage(
     ],
     USING_SUBMIT,
   );
-  const submitted = (s.s.created as Record<string, unknown> | undefined)?.sub;
+  const submitted = (s.s.created as Record<string, { id: string }> | undefined)?.sub;
   if (!submitted) {
     console.error("[compose] EmailSubmission/set rejected:", JSON.stringify(s.s.notCreated));
     return { ok: false, error: describeSetError(s.s.notCreated), draftId: created.id };
   }
-  return { ok: true };
+  return { ok: true, held: holdFor ? { id: submitted.id, accountId, emailId: created.id } : null };
+}
+
+/**
+ * Undoes a held send: cancels the pending submission (refused once the server has delivered it)
+ * and puts the message back in Drafts. Returns the draft id to reopen.
+ */
+export async function cancelSend(raw: unknown): Promise<string> {
+  const h = raw && typeof raw === "object" ? (raw as Partial<HeldSubmission>) : null;
+  const id = cleanDraftId(h?.id);
+  const emailId = cleanDraftId(h?.emailId);
+  if (!id || !emailId || typeof h?.accountId !== "string" || !h.accountId) fail("Invalid submission");
+  const accountId = await draftAccount(h.accountId, "");
+  const s = await jmap(
+    [["EmailSubmission/set", { accountId, update: { [id]: { undoStatus: "canceled" } } }, "s"]],
+    USING_SUBMIT,
+  );
+  if (!(s.s.updated as Record<string, unknown> | undefined)?.[id]) {
+    console.error("[compose] cancel rejected:", JSON.stringify(s.s.notUpdated));
+    fail("Too late to undo: the message was already sent");
+  }
+  const { drafts } = await roleBoxes(accountId);
+  await jmap([
+    [
+      "Email/set",
+      { accountId, update: { [emailId]: { mailboxIds: { [drafts]: true }, "keywords/$draft": true } } },
+      "e",
+    ],
+  ]);
+  return emailId;
 }
 
 async function destroyQuietly(accountId: string, id: string | null) {
