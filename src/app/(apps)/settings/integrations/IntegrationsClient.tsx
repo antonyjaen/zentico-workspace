@@ -147,7 +147,8 @@ function bridgeAgentOf(family: Family, picked: SetupAgent | null): BridgeAgent |
 }
 
 /** Short name of a tab for the connection's name ("Codex – 17 Nov 2026"). */
-const tokenLabel = (agent: SetupAgent, c: CopyText) => (agent === "mcp" ? "MCP client" : agent === "api" ? "API bridge" : c.tabs[agent]);
+const tokenLabel = (agent: SetupAgent, c: CopyText) =>
+  agent === "mcp" ? "MCP client" : agent === "api" ? "API bridge" : agent === "minimax" ? "MiniMax bridge" : c.tabs[agent];
 
 function AgentPicker({ value, onChange, c }: { value: SetupAgent | null; onChange: (a: SetupAgent) => void; c: CopyText }) {
   return (
@@ -201,7 +202,7 @@ function SetupSnippets({ agent, endpoint, appUrl, token, c }: { agent: SetupAgen
       </div>
     );
   }
-  if (agent === "api") return <div className="space-y-4">{bridge("api")}</div>;
+  if (agent === "api" || agent === "minimax") return <div className="space-y-4">{bridge(agent)}</div>;
   if (agent === "claude") {
     const desktop = JSON.stringify(
       {
