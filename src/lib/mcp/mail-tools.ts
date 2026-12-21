@@ -233,6 +233,8 @@ async function mailDestination(send: boolean, input: ComposeInput) {
 
 type RawAttachment = { partId?: string; blobId?: string; name?: string | null; type?: string; size?: number };
 const MAX_ATTACHMENT_READ = 25 * 1024 * 1024;
+// Largest attachment returned as base64 (~13.4 MB encoded), same cap as drive_upload accepts.
+const MAX_ATTACHMENT_BASE64 = 10 * 1024 * 1024;
 
 const FILTER_FIELDS = ["from", "to", "subject", "listId", "hasAttachment", "sizeOver"];
 const FILTER_ACTIONS = ["move", "label", "markRead", "star", "forward", "delete"];
@@ -857,13 +859,14 @@ export const MAIL_TOOLS: Tool[] = [
   {
     name: "mail_get_attachment_text",
     description:
-      "Reads an email attachment as text: text-like files (txt, csv, md, json, html, ics…) directly, PDFs (page by page), and office documents (docx, xlsx, pptx, odt…) converted via Collabora when available. Other files (and scanned PDFs without text) return binary=true.",
+      "Reads an email attachment as text: text-like files (txt, csv, md, json, html, ics…) directly, PDFs (page by page), and office documents (docx, xlsx, pptx, odt…) converted via Collabora when available. Other files (and scanned PDFs without text) return binary=true plus the raw bytes as contentBase64 (up to 10 MB).",
     inputSchema: {
       type: "object",
       properties: {
         emailId: S("Email id holding the attachment."),
         attachment: S("Attachment name, 1-based index or blobId (default: the first attachment)."),
         maxChars: I("Return at most this many characters.", 100, 1_000_000, 100_000),
+        includeBase64: B("Also return the raw bytes as contentBase64 (up to 10 MB). Default: only for binary files."),
       },
       required: ["emailId"],
     },
@@ -901,8 +904,19 @@ export const MAIL_TOOLS: Tool[] = [
       const { bytes, truncated } = await readCapped(res, MAX_ATTACHMENT_READ);
       const out = await extractText(bytes, name, type, { maxChars, partial: truncated });
       const meta = { emailId, name, type, size: att.size ?? bytes.byteLength };
-      if (!out.ok) return { ...meta, binary: true, reason: out.reason };
-      return { ...meta, truncated: out.truncated || undefined, convertedWith: out.via === "collabora" || out.via === "pdf" ? out.via : undefined, content: out.text };
+      const raw = bool(args, "includeBase64", !out.ok)
+        ? truncated || bytes.byteLength > MAX_ATTACHMENT_BASE64
+          ? { base64Omitted: "attachment larger than 10 MB" }
+          : { contentBase64: Buffer.from(bytes).toString("base64") }
+        : {};
+      if (!out.ok) return { ...meta, binary: true, reason: out.reason, ...raw };
+      return {
+        ...meta,
+        truncated: out.truncated || undefined,
+        convertedWith: out.via === "collabora" || out.via === "pdf" ? out.via : undefined,
+        content: out.text,
+        ...raw,
+      };
     },
   },
 ];
