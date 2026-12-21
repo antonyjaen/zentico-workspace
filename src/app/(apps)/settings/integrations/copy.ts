@@ -5,10 +5,10 @@
 export type PromptInput = { appUrl: string; endpoint: string; token: string };
 
 /**
- * The tabs of the agent picker. "mcp" = an editor or any MCP client; "api" = the bridge on an API key;
- * "minimax" = the same bridge preset for MiniMax's Anthropic-compatible API.
+ * The tabs of the agent picker. "minimax" = the built-in assistant the workspace runs itself with its
+ * own key (lib/mcp/hosted.ts; only offered when that key is configured); "mcp" = an editor or any MCP client.
  */
-export const SETUP_AGENTS = ["claude", "codex", "opencode", "gemini", "minimax", "mcp", "api"] as const;
+export const SETUP_AGENTS = ["claude", "codex", "opencode", "gemini", "minimax", "mcp"] as const;
 export type SetupAgent = (typeof SETUP_AGENTS)[number];
 /** The CLIs that can set themselves up from a pasted prompt and run under the bridge. */
 export type CliAgent = "claude" | "codex" | "opencode" | "gemini";
@@ -68,23 +68,13 @@ export function mcpSnippet(agent: CliAgent | "cursor" | "vscode", endpoint: stri
 const LIST_CMD: Record<CliAgent, string> = { claude: "claude mcp list", codex: "codex mcp list", opencode: "opencode mcp list", gemini: "gemini mcp list" };
 const LABEL: Record<CliAgent, string> = { claude: "Claude Code", codex: "Codex", opencode: "OpenCode", gemini: "Gemini CLI" };
 
-/**
- * What the bridge can run: a CLI, an API family the bridge last reported (openai / anthropic), the
- * API tab's example (OpenRouter) or a custom command line.
- */
-export type BridgeAgent = CliAgent | "openai" | "anthropic" | "api" | "minimax" | "custom";
-
-/** MiniMax speaks the Anthropic Messages API, so the bridge's anthropic runner drives it as is. */
-const MINIMAX_ARGS = ["--agent", "anthropic", "--base-url", "https://api.minimax.io/anthropic", "--model", "MiniMax-M3", "--api-key-env", "MINIMAX_API_KEY"];
+/** What a user's own bridge can run: a CLI, an API family the bridge last reported (openai / anthropic) or a custom command line. */
+export type BridgeAgent = CliAgent | "openai" | "anthropic" | "custom";
 
 /** The bridge's command line, always with an explicit --agent so it matches the user's agent. */
 export function bridgeCommands(agent: BridgeAgent, appUrl: string, token: string): { unix: string; windows: string } {
   const extra =
-    agent === "api"
-      ? ["--agent", "openai", "--base-url", "https://openrouter.ai/api/v1", "--model", "openai/gpt-4.1-mini", "--api-key-env", "OPENROUTER_API_KEY"]
-      : agent === "minimax"
-        ? MINIMAX_ARGS
-      : agent === "anthropic"
+    agent === "anthropic"
         ? ["--agent", "anthropic", "--model", "<model>", "--api-key-env", "ANTHROPIC_API_KEY"]
         : agent === "openai"
           ? ["--agent", "openai", "--model", "<model>"]
@@ -145,7 +135,7 @@ const en = {
   title: "Integrations",
   back: "Back",
   intro:
-    "Connect your own AI agent (Claude Code, Codex, OpenCode, Gemini CLI, MiniMax, Cursor, VS Code or any MCP client, or just an API key) so it can help with your mail, calendar, files, chat and meetings.",
+    "Connect your own AI agent (Claude Code, Codex, OpenCode, Gemini CLI, Cursor, VS Code or any MCP client), or turn on the built-in assistant, so it can help with your mail, calendar, files, chat and meetings.",
   agentTitle: "Your AI agent",
   // Status card
   statusConnected: "Connected",
@@ -178,9 +168,8 @@ const en = {
     codex: "Codex",
     opencode: "OpenCode",
     gemini: "Gemini CLI",
-    minimax: "MiniMax",
+    minimax: "Built-in (MiniMax)",
     mcp: "Cursor / VS Code / any MCP client",
-    api: "API key (no CLI)",
   } as Record<string, string>,
   tabHints: {
     claude: "Anthropic's coding agent in your terminal.",
@@ -188,9 +177,8 @@ const en = {
     opencode: "The open-source terminal agent, with any model provider.",
     gemini: "Google's agent in your terminal (gemini).",
     minimax:
-      "MiniMax-M3 with your MiniMax API key, nothing else to install: the bridge talks to MiniMax's API and uses your workspace tools. Put the key in MINIMAX_API_KEY.",
+      "Runs inside Zentico on MiniMax: nothing to install and no key of your own. Turn it on and ask from meetings, chat and the dashboard.",
     mcp: "Use the workspace tools from your editor or any app that speaks MCP. Meetings, chat and the dashboard need one of the other options (they run through the bridge).",
-    api: "No agent to install: the bridge talks to an OpenAI-compatible API (OpenAI, OpenRouter, Groq, or a local Ollama / LM Studio) or to Anthropic's API, with your own key.",
   } as Record<string, string>,
   // Connect
   connect: "Connect",
@@ -205,9 +193,9 @@ const en = {
   stepHint: (agent: string) => `${agent} sets everything up on its own and tells you when it's ready.`,
   stepTitleMcp: "Add this to your app",
   stepHintMcp: "Pick the snippet for your app. The token is shown only now.",
-  stepTitleApi: "Run the bridge with your API key",
-  stepHintApi:
-    "Needs Node 18+. Set your provider's key in the environment variable named by --api-key-env (it never leaves your computer except to that provider). For Ollama use --base-url http://localhost:11434/v1 and no key.",
+  hostedConnect: "Turn on",
+  hostedOn: "The built-in assistant is on. Ask it from meetings, chat or the dashboard; revoke its connection below to turn it off.",
+  hostedManual: "Nothing to set up: it runs inside Zentico. Pick it above and turn it on.",
   copyPrompt: "Copy prompt",
   copyToken: "Copy token only",
   copied: "Copied",
@@ -231,7 +219,7 @@ const en = {
   manualBridge: "Bridge (meetings, chat and dashboard)",
   manualBridgeHint: "Download it and keep it running (Node 18+). --agent picks the agent; --dry-run shows what it would run.",
   manualClaudeAi:
-    "claude.ai and ChatGPT connectors sign in with OAuth, which isn't available yet: use a CLI, an editor or the API-key bridge instead.",
+    "claude.ai and ChatGPT connectors sign in with OAuth, which isn't available yet: use a CLI, an editor or the built-in assistant instead.",
   tokenPlaceholder: "<token>",
   // Assistant name
   nameTitle: "Assistant name",
@@ -386,7 +374,7 @@ const es: Copy = {
   title: "Integraciones",
   back: "Volver",
   intro:
-    "Conecta tu propio agente de IA (Claude Code, Codex, OpenCode, Gemini CLI, MiniMax, Cursor, VS Code o cualquier cliente MCP, o simplemente una clave de API) para que te ayude con tu correo, calendario, archivos, chat y reuniones.",
+    "Conecta tu propio agente de IA (Claude Code, Codex, OpenCode, Gemini CLI, Cursor, VS Code o cualquier cliente MCP), o activa el asistente integrado, para que te ayude con tu correo, calendario, archivos, chat y reuniones.",
   agentTitle: "Tu agente de IA",
   statusConnected: "Conectado",
   statusIdle: "Token válido · sin actividad reciente",
@@ -417,9 +405,8 @@ const es: Copy = {
     codex: "Codex",
     opencode: "OpenCode",
     gemini: "Gemini CLI",
-    minimax: "MiniMax",
+    minimax: "Integrado (MiniMax)",
     mcp: "Cursor / VS Code / cualquier cliente MCP",
-    api: "Clave de API (sin CLI)",
   },
   tabHints: {
     claude: "El agente de programación de Anthropic en tu terminal.",
@@ -427,9 +414,8 @@ const es: Copy = {
     opencode: "El agente de terminal de código abierto, con cualquier proveedor de modelos.",
     gemini: "El agente de Google en tu terminal (gemini).",
     minimax:
-      "MiniMax-M3 con tu clave de API de MiniMax, sin nada más que instalar: el puente habla con la API de MiniMax y usa las herramientas de tu espacio de trabajo. Pon la clave en MINIMAX_API_KEY.",
+      "Funciona dentro de Zentico con MiniMax: nada que instalar y sin clave propia. Actívalo y pídele cosas desde reuniones, chat y el dashboard.",
     mcp: "Usa las herramientas del espacio de trabajo desde tu editor o cualquier app que hable MCP. Reuniones, chat y dashboard necesitan una de las otras opciones (pasan por el puente).",
-    api: "Sin nada que instalar: el puente habla con una API compatible con OpenAI (OpenAI, OpenRouter, Groq, o Ollama / LM Studio en local) o con la API de Anthropic, con tu propia clave.",
   },
   connect: "Conectar",
   connectAnother: "Conectar otro",
@@ -443,9 +429,9 @@ const es: Copy = {
   stepHint: (agent: string) => `${agent} lo configura todo por su cuenta y te avisa cuando esté listo.`,
   stepTitleMcp: "Añade esto a tu app",
   stepHintMcp: "Elige el fragmento de tu app. El token solo se muestra ahora.",
-  stepTitleApi: "Arranca el puente con tu clave de API",
-  stepHintApi:
-    "Necesita Node 18+. Pon la clave de tu proveedor en la variable de entorno que indica --api-key-env (solo sale de tu ordenador hacia ese proveedor). Para Ollama usa --base-url http://localhost:11434/v1 y sin clave.",
+  hostedConnect: "Activar",
+  hostedOn: "El asistente integrado está activo. Pídele cosas desde reuniones, chat o el dashboard; revoca su conexión abajo para apagarlo.",
+  hostedManual: "Nada que configurar: funciona dentro de Zentico. Elígelo arriba y actívalo.",
   copyPrompt: "Copiar prompt",
   copyToken: "Copiar solo el token",
   copied: "Copiado",
@@ -468,7 +454,7 @@ const es: Copy = {
   manualBridge: "Puente (reuniones, chat y dashboard)",
   manualBridgeHint: "Descárgalo y déjalo corriendo (Node 18+). --agent elige el agente; --dry-run muestra lo que ejecutaría.",
   manualClaudeAi:
-    "Los conectores de claude.ai y ChatGPT inician sesión con OAuth, que aún no está disponible: usa una CLI, un editor o el puente con clave de API.",
+    "Los conectores de claude.ai y ChatGPT inician sesión con OAuth, que aún no está disponible: usa una CLI, un editor o el asistente integrado.",
   tokenPlaceholder: "<token>",
   nameTitle: "Nombre del asistente",
   nameHint:

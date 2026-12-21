@@ -17,5 +17,8 @@ export async function register() {
     // External calendar feeds (ICS subscriptions): refresh the stale ones in the background.
     const { startSubscriptionSweeper } = await import("./lib/calendar-subs/service");
     startSubscriptionSweeper();
+    // The built-in assistant (MiniMax) for the users who turned it on.
+    const { startHostedAgents } = await import("./lib/mcp/hosted");
+    startHostedAgents();
   }
 }

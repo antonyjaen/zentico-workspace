@@ -4,6 +4,7 @@ import Link from "next/link";
 import { requireSession } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { recentAudit } from "@/lib/mcp/db";
+import { hostedAvailable } from "@/lib/mcp/hosted";
 import { listTools } from "@/lib/mcp/tools";
 import { copyFor } from "./copy";
 import { IntegrationsClient, type AuditView, type ToolView } from "./IntegrationsClient";
@@ -42,6 +43,7 @@ export default async function IntegrationsPage() {
           tools={tools}
           initial={claudeStatus(session)}
           audit={audit}
+          hosted={hostedAvailable()}
         />
       </div>
     </main>

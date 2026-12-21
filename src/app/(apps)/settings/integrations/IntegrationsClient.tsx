@@ -3,7 +3,7 @@
 import { Check, ChevronRight, Copy, Loader2, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { createTokenAction, reauthorizeTokenAction, revokeTokenAction } from "./actions";
+import { createTokenAction, enableHostedAction, reauthorizeTokenAction, revokeTokenAction } from "./actions";
 import { bridgeCommands, copyFor, isCli, mcpSnippet, SETUP_AGENTS, TOKEN_ENV, type BridgeAgent, type Copy as CopyText, type SetupAgent } from "./copy";
 import type { ClaudeStatus, TokenView } from "./status";
 
@@ -136,28 +136,27 @@ type Family = ClaudeStatus["bridge"]["family"];
 
 /** The tab to start on: the agent the bridge last reported, else none (the user picks). */
 function initialAgent(family: Family): SetupAgent | null {
-  if (family === "openai" || family === "anthropic") return "api";
   return family && (SETUP_AGENTS as readonly string[]).includes(family) ? (family as SetupAgent) : null;
 }
 
 /** What the "start the bridge" command runs: the bridge's last agent, else the one picked on this page. */
 function bridgeAgentOf(family: Family, picked: SetupAgent | null): BridgeAgent | null {
-  if (family) return family;
-  return picked && picked !== "mcp" ? picked : null;
+  // The built-in assistant runs in the workspace: there is no bridge to start for it.
+  if (family) return family === "minimax" ? null : family;
+  return picked && picked !== "mcp" && picked !== "minimax" ? picked : null;
 }
 
 /** Short name of a tab for the connection's name ("Codex – 17 Nov 2026"). */
-const tokenLabel = (agent: SetupAgent, c: CopyText) =>
-  agent === "mcp" ? "MCP client" : agent === "api" ? "API bridge" : agent === "minimax" ? "MiniMax bridge" : c.tabs[agent];
+const tokenLabel = (agent: SetupAgent, c: CopyText) => (agent === "mcp" ? "MCP client" : agent === "minimax" ? "Built-in assistant" : c.tabs[agent]);
 
-function AgentPicker({ value, onChange, c }: { value: SetupAgent | null; onChange: (a: SetupAgent) => void; c: CopyText }) {
+function AgentPicker({ value, onChange, agents, c }: { value: SetupAgent | null; onChange: (a: SetupAgent) => void; agents: readonly SetupAgent[]; c: CopyText }) {
   return (
     <div className="space-y-2">
       <p id="agent-pick" className="text-[13px] font-medium text-ink">
         {c.pickAgent}
       </p>
       <div role="radiogroup" aria-labelledby="agent-pick" className="flex flex-wrap gap-1.5">
-        {SETUP_AGENTS.map((a) => (
+        {agents.map((a) => (
           <button
             key={a}
             type="button"
@@ -202,7 +201,7 @@ function SetupSnippets({ agent, endpoint, appUrl, token, c }: { agent: SetupAgen
       </div>
     );
   }
-  if (agent === "api" || agent === "minimax") return <div className="space-y-4">{bridge(agent)}</div>;
+  if (agent === "minimax") return <p className="text-[13px] text-ink-mute">{c.hostedManual}</p>;
   if (agent === "claude") {
     const desktop = JSON.stringify(
       {
@@ -379,6 +378,7 @@ export function IntegrationsClient({
   tools,
   initial,
   audit,
+  hosted,
 }: {
   locale: string;
   endpoint: string;
@@ -386,6 +386,8 @@ export function IntegrationsClient({
   tools: ToolView[];
   initial: ClaudeStatus;
   audit: AuditView[];
+  /** The workspace can run the built-in assistant (its MiniMax key is set). */
+  hosted: boolean;
 }) {
   const c = copyFor(locale);
   const router = useRouter();
@@ -394,6 +396,13 @@ export function IntegrationsClient({
   const [expiry, setExpiry] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ id: string; token: string } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  // The built-in assistant is only offered when the workspace has its model key.
+  const agents = SETUP_AGENTS.filter((a) => a !== "minimax" || hosted);
+  const pick = (a: SetupAgent) => {
+    setAgent(a);
+    setNotice(null);
+  };
   const [agent, setAgent] = useState<SetupAgent | null>(() => initialAgent(initial.bridge.family));
 
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
@@ -478,7 +487,12 @@ export function IntegrationsClient({
       if (p.op === "create") {
         const r = await createTokenAction({ name: p.name, scope: p.scope, expiresInDays: p.expiresInDays });
         if (!r.ok) return r.error === "authorize" ? authorizeAndRetry(p) : setError(c.errors[r.error]);
-        setCreated({ id: r.id, token: r.token });
+        // The built-in assistant needs no setup: the workspace starts using the new token itself.
+        if (p.agent === "minimax") {
+          const on = await enableHostedAction(r.id);
+          if (on.ok) setNotice(c.hostedOn);
+          else setError(c.errors.failed);
+        } else setCreated({ id: r.id, token: r.token });
       } else {
         const r = await reauthorizeTokenAction(p.id);
         if (!r.ok && r.error === "authorize") return authorizeAndRetry(p);
@@ -576,10 +590,10 @@ export function IntegrationsClient({
             <div className="space-y-3 border-t border-line pt-4">
               <div>
                 <p className="text-[15px] font-semibold text-ink">
-                  {cli ? c.stepTitle(agentLabel) : agent === "mcp" ? c.stepTitleMcp : c.stepTitleApi}
+                  {cli ? c.stepTitle(agentLabel) : c.stepTitleMcp}
                 </p>
                 <p className="mt-0.5 text-[13px] leading-relaxed text-ink-mute">
-                  {cli ? c.stepHint(agentLabel) : agent === "mcp" ? c.stepHintMcp : c.stepHintApi}
+                  {cli ? c.stepHint(agentLabel) : c.stepHintMcp}
                 </p>
               </div>
               {cli ? (
@@ -611,11 +625,11 @@ export function IntegrationsClient({
             </div>
           ) : (
             <div className="space-y-4 border-t border-line pt-4">
-              <AgentPicker value={agent} onChange={setAgent} c={c} />
+              <AgentPicker value={agent} onChange={pick} agents={agents} c={c} />
               <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                 <button type="button" className={primaryBtn} onClick={connect} disabled={pending || !agent}>
                   {pending ? <Loader2 size={15} aria-hidden className="animate-spin" /> : <Sparkles size={15} aria-hidden />}
-                  {pending ? c.connecting : usable.length ? c.connectAnother : c.connect}
+                  {pending ? c.connecting : agent === "minimax" ? c.hostedConnect : usable.length ? c.connectAnother : c.connect}
                 </button>
                 <label className="flex items-center gap-2 text-[13px] text-ink-mute">
                   {c.expiryLabel}
@@ -634,6 +648,11 @@ export function IntegrationsClient({
                 </label>
               </div>
             </div>
+          )}
+          {notice && (
+            <p role="status" className="text-[13px] text-ink">
+              {notice}
+            </p>
           )}
           {error && (
             <p role="alert" className="text-[13px] text-danger">
@@ -709,7 +728,7 @@ export function IntegrationsClient({
         <Fold title={c.manualTitle}>
           <div className="space-y-5">
             <p className="text-[13px] text-ink-mute">{c.manualHint}</p>
-            <AgentPicker value={agent} onChange={setAgent} c={c} />
+            <AgentPicker value={agent} onChange={pick} agents={agents} c={c} />
             {agent && <SetupSnippets agent={agent} endpoint={endpoint} appUrl={appUrl} token={c.tokenPlaceholder} c={c} />}
             <div className="space-y-1.5">
               {agent && agent !== "mcp" && (

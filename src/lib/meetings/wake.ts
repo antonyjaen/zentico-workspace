@@ -2,7 +2,7 @@
 // Pure functions (no I/O): shared by the voice pipeline, typed commands and the UI strings.
 
 /** Agent families a bridge can report in its "zentico-bridge/<version> <agent> (<host>)" header. */
-export const AGENT_FAMILIES = ["claude", "codex", "opencode", "gemini", "custom", "openai", "anthropic"] as const;
+export const AGENT_FAMILIES = ["claude", "codex", "opencode", "gemini", "custom", "openai", "anthropic", "minimax"] as const;
 export type AgentFamily = (typeof AGENT_FAMILIES)[number];
 
 /** Label of each family for "Codex on HOST" and the integrations page. */
@@ -14,6 +14,8 @@ export const FAMILY_LABELS: Record<AgentFamily, string> = {
   custom: "Custom agent",
   openai: "OpenAI-compatible API",
   anthropic: "Anthropic API",
+  // The built-in assistant the workspace runs itself (lib/mcp/hosted.ts).
+  minimax: "MiniMax",
 };
 
 export const genericAgentName = (locale: string) => (locale.startsWith("es") ? "Asistente" : "Assistant");
@@ -62,6 +64,7 @@ const VARIANTS: Record<string, string[]> = {
   codex: ["codex", "kodex", "codecs", "code x", "codecks"],
   gemini: ["gemini", "geminis", "jiminy", "yemini"],
   opencode: ["open ?code"],
+  minimax: ["mini ?max"],
 };
 /** Words that always address the assistant, whatever it is called. */
 const GENERIC = ["asistente", "assistant", "agente", "agent", "zentico"];

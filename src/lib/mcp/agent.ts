@@ -106,6 +106,13 @@ const MIGRATIONS = [
   // 'assist' = a proactive meeting-stage update (lib/meetings/stage.ts): run like a command but kept
   // out of the user's command history, notifications and spoken replies.
   `ALTER TABLE commands ADD COLUMN kind TEXT NOT NULL DEFAULT 'command';`,
+  // Users who turned on the built-in assistant (lib/mcp/hosted.ts): the server runs their commands
+  // with the workspace's own model key, acting through this access token.
+  `CREATE TABLE hosted_agents (
+    user_email TEXT PRIMARY KEY,
+    token_id TEXT NOT NULL,
+    created INTEGER NOT NULL
+  );`,
 ];
 
 function open(): Database {
@@ -676,6 +683,28 @@ export function bridgeStatus(email: string): BridgeStatus & { client: string | n
   const key = norm(email);
   const r = db().prepare("SELECT last_seen, client FROM bridges WHERE user_email = ?").get(key);
   return { connected: (openStreams.get(key) ?? 0) > 0, lastSeen: n(r?.last_seen), client: r ? s(r.client) : null };
+}
+
+/* ---------------------------------------------------- built-in assistant */
+
+export function setHostedAgent(email: string, tokenId: string): void {
+  db()
+    .prepare(
+      `INSERT INTO hosted_agents (user_email, token_id, created) VALUES (?, ?, ?)
+       ON CONFLICT(user_email) DO UPDATE SET token_id = excluded.token_id, created = excluded.created`,
+    )
+    .run(norm(email), tokenId, Date.now());
+}
+
+export function removeHostedAgent(email: string): void {
+  db().prepare("DELETE FROM hosted_agents WHERE user_email = ?").run(norm(email));
+}
+
+export function hostedAgents(): { email: string; tokenId: string }[] {
+  return db()
+    .prepare("SELECT user_email, token_id FROM hosted_agents")
+    .all()
+    .map((r) => ({ email: s(r.user_email), tokenId: s(r.token_id) }));
 }
 
 /* ----------------------------------------------------------- agent profile */
