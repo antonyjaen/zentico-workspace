@@ -1,5 +1,7 @@
-// Turning files into text for MCP clients: text-like files are decoded, HTML is flattened, and
-// office documents go through Collabora's convert-to (when COLLABORA_URL is set).
+// Turning files into text for MCP clients: text-like files are decoded, HTML is flattened, PDFs are
+// read with pdf.js (unpdf), and office documents go through Collabora's convert-to (when
+// COLLABORA_URL is set). Collabora can't do PDFs: its convert-to/txt answers 500 for them.
+import { extractText as pdfText, getDocumentProxy } from "unpdf";
 import { convertWithCollabora, docKind } from "../wopi";
 import { htmlToText } from "./text";
 
@@ -21,11 +23,13 @@ const isHtml = (name: string, type: string) => /^html?$/.test(extOf(name)) || /^
 /** Office document (Writer, Calc, Impress formats; plain .txt/.csv excluded) that Collabora can read. */
 export const isOffice = (name: string) => {
   const ext = extOf(name);
-  return ext !== "txt" && ext !== "csv" && (!!docKind(name) || ext === "pdf");
+  return ext !== "txt" && ext !== "csv" && !!docKind(name);
 };
 
+const isPdf = (name: string, type: string) => extOf(name) === "pdf" || /^application\/(x-)?pdf$/i.test(type);
+
 export type Extracted =
-  | { ok: true; text: string; truncated: boolean; via?: "html" | "collabora" }
+  | { ok: true; text: string; truncated: boolean; via?: "html" | "collabora" | "pdf" }
   | { ok: false; binary: true; reason: string };
 
 const decode = (bytes: Uint8Array) => new TextDecoder("utf-8", { fatal: false }).decode(bytes);
@@ -49,9 +53,23 @@ export async function extractText(
     if (isHtml(name, type) && !rawHtml) return { ok: true, ...clip(htmlToText(text), maxChars, partial), via: "html" };
     return { ok: true, ...clip(text, maxChars, partial) };
   }
+  if (isPdf(name, type)) {
+    if (partial) return { ok: false, binary: true, reason: "PDF too large to read as text" };
+    try {
+      const pdf = await getDocumentProxy(new Uint8Array(bytes));
+      const { totalPages, text } = await pdfText(pdf, { mergePages: false });
+      const pages = text.map((t, i) => (totalPages > 1 ? `--- Page ${i + 1} ---\n${t.trim()}` : t.trim())).join("\n\n");
+      // A scanned PDF is only images: say so rather than returning nothing.
+      if (!pages.replace(/--- Page \d+ ---/g, "").trim()) return { ok: false, binary: true, reason: "PDF without a text layer (scanned images)" };
+      return { ok: true, ...clip(pages, maxChars, false), via: "pdf" };
+    } catch (e) {
+      console.error("[mcp] pdf text:", e instanceof Error ? e.message : e);
+      return { ok: false, binary: true, reason: "PDF (couldn't read its text: damaged or password-protected)" };
+    }
+  }
   if (!isOffice(name)) return { ok: false, binary: true, reason: `binary file (${type || "unknown type"})` };
   if (partial) return { ok: false, binary: true, reason: "file too large to convert to text" };
-  // Spreadsheets convert better to CSV; Writer/Impress/PDF to plain text.
+  // Spreadsheets convert better to CSV; Writer/Impress to plain text.
   const format = docKind(name) === "spreadsheet" ? "csv" : "txt";
   let out: ArrayBuffer | null;
   try {

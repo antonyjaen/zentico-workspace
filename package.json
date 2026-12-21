@@ -19,7 +19,8 @@
     "next": "^15.5.15",
     "next-intl": "^4.3.9",
     "react": "19.1.0",
-    "react-dom": "19.1.0"
+    "react-dom": "19.1.0",
+    "unpdf": "2.2.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

@@ -503,7 +503,7 @@ export const DRIVE_TOOLS: Tool[] = [
       return {
         ...meta,
         truncated: out.truncated || undefined,
-        format: out.via === "html" ? "text (from HTML)" : out.via === "collabora" ? "text (converted with Collabora)" : undefined,
+        format: out.via === "html" ? "text (from HTML)" : out.via === "collabora" ? "text (converted with Collabora)" : out.via === "pdf" ? "text (from PDF)" : undefined,
         content: out.text,
       };
     },

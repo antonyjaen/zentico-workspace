@@ -857,7 +857,7 @@ export const MAIL_TOOLS: Tool[] = [
   {
     name: "mail_get_attachment_text",
     description:
-      "Reads an email attachment as text: text-like files (txt, csv, md, json, html, ics…) directly; office documents (docx, xlsx, pptx, odt…) converted via Collabora when available. Other files return binary=true.",
+      "Reads an email attachment as text: text-like files (txt, csv, md, json, html, ics…) directly, PDFs (page by page), and office documents (docx, xlsx, pptx, odt…) converted via Collabora when available. Other files (and scanned PDFs without text) return binary=true.",
     inputSchema: {
       type: "object",
       properties: {
@@ -902,7 +902,7 @@ export const MAIL_TOOLS: Tool[] = [
       const out = await extractText(bytes, name, type, { maxChars, partial: truncated });
       const meta = { emailId, name, type, size: att.size ?? bytes.byteLength };
       if (!out.ok) return { ...meta, binary: true, reason: out.reason };
-      return { ...meta, truncated: out.truncated || undefined, convertedWith: out.via === "collabora" ? "collabora" : undefined, content: out.text };
+      return { ...meta, truncated: out.truncated || undefined, convertedWith: out.via === "collabora" || out.via === "pdf" ? out.via : undefined, content: out.text };
     },
   },
 ];
