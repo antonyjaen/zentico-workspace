@@ -8,6 +8,9 @@ export type CommandStatus = "queued" | "dispatched" | "needs_confirmation" | "do
 export const COMMAND_STATUSES: readonly CommandStatus[] = ["queued", "dispatched", "needs_confirmation", "done", "failed", "cancelled"];
 export const isFinalStatus = (s: CommandStatus) => s === "done" || s === "failed" || s === "cancelled";
 
+/** One thing the agent did while working on a command: a tool it used, or a note from its reasoning. */
+export type AgentStep = { at: number; kind: "tool" | "note"; text: string };
+
 export type CommandView = {
   id: string;
   room: string;

@@ -119,6 +119,8 @@ const MIGRATIONS = [
     created INTEGER NOT NULL
   );
   `,
+  // The agent's steps for a finished turn (JSON array of AgentStep), kept after the command expires.
+  `ALTER TABLE turns ADD COLUMN steps TEXT;`,
 ];
 
 function open(): Database {
@@ -205,8 +207,19 @@ function toTurn(r: Row): TurnView {
     commandId: r.command_id == null ? null : s(r.command_id),
     status: s(r.status) as TurnStatus,
     progress: null,
+    steps: parseSteps(r.steps),
     result: r.result == null ? null : s(r.result),
   };
+}
+
+function parseSteps(v: SQLValue | undefined): TurnView["steps"] {
+  if (typeof v !== "string" || !v) return [];
+  try {
+    const a = JSON.parse(v) as unknown;
+    return Array.isArray(a) ? (a as TurnView["steps"]) : [];
+  } catch {
+    return [];
+  }
 }
 
 export function addTurn(email: string, text: string, commandId: string, status: TurnStatus): TurnView {
@@ -216,7 +229,7 @@ export function addTurn(email: string, text: string, commandId: string, status: 
     .prepare("INSERT INTO turns (id, user_email, text, command_id, status, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .run(id, norm(email), text, commandId, status, now, now);
   publish(email, { type: "chat" });
-  return { id, text, createdAt: now, commandId, status, progress: null, result: null };
+  return { id, text, createdAt: now, commandId, status, progress: null, steps: [], result: null };
 }
 
 /**
@@ -239,10 +252,13 @@ export function listTurns(email: string, limit = TURNS_SHOWN): TurnView[] {
     } else {
       t.status = c.status;
       t.progress = c.progress;
+      t.steps = c.steps;
       t.result = c.result;
     }
     if (isFinalTurn(t.status)) {
-      db().prepare("UPDATE turns SET status = ?, result = ?, updated = ? WHERE id = ? AND user_email = ?").run(t.status, t.result, Date.now(), t.id, key);
+      db()
+        .prepare("UPDATE turns SET status = ?, result = ?, steps = ?, updated = ? WHERE id = ? AND user_email = ?")
+        .run(t.status, t.result, t.steps.length ? JSON.stringify(t.steps) : null, Date.now(), t.id, key);
     }
   }
   return turns;

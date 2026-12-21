@@ -2,6 +2,7 @@
 // validation, layout rules (12-column grid, collisions pushed down, gravity up) and the edit
 // operations shared by the UI (/api/dashboard), the MCP tools (src/lib/mcp/dashboard-tools.ts)
 // and the store (src/lib/dashboard/store.ts). Inputs may come from an LLM: validate everything.
+import type { AgentStep } from "@/app/(apps)/meet/claude";
 
 export const GRID_COLS = 12;
 /** Bottom edge limit (in rows) for any widget. */
@@ -733,6 +734,8 @@ export type TurnView = {
   commandId: string | null;
   status: TurnStatus;
   progress: string | null;
+  /** What the agent did, in order (tools used and notes from its reasoning). */
+  steps: AgentStep[];
   result: string | null;
 };
 export type ChatState = {

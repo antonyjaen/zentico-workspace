@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
+  type AgentStep,
   cleanSpoken,
   CONFIRM_TIMEOUT_MS,
   type BridgeStatus,
@@ -113,6 +114,8 @@ const MIGRATIONS = [
     token_id TEXT NOT NULL,
     created INTEGER NOT NULL
   );`,
+  // Every progress line of a command (JSON array of AgentStep), so the dashboard can show the steps.
+  `ALTER TABLE commands ADD COLUMN steps TEXT;`,
 ];
 
 function open(): Database {
@@ -205,7 +208,34 @@ export type CommandRow = CommandView & {
   timeZone: string | null;
   dispatchedAt: number | null;
   chat: ChatCommandRef | null;
+  steps: AgentStep[];
 };
+
+/** Most steps kept per command (the oldest are dropped first). */
+export const STEPS_MAX = 60;
+
+function parseSteps(v: SQLValue | undefined): AgentStep[] {
+  if (typeof v !== "string" || !v) return [];
+  try {
+    const a = JSON.parse(v) as unknown;
+    return Array.isArray(a) ? (a as AgentStep[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** A progress line as a step: bridges describe tool calls as "Using <tool>[: <detail>]". */
+const TOOL_LINE = /^Using\s+[\w.-]+/;
+
+/** The steps after a new progress line: repeats are skipped and a growing note replaces its prefix. */
+export function appendStep(steps: AgentStep[], text: string, at: number): AgentStep[] {
+  const kind = TOOL_LINE.test(text) ? "tool" : "note";
+  const last = steps[steps.length - 1];
+  if (last && last.text === text) return steps;
+  const next = last && kind === "note" && last.kind === "note" && text.startsWith(last.text) ? steps.slice(0, -1) : steps.slice();
+  next.push({ at, kind, text });
+  return next.slice(-STEPS_MAX);
+}
 
 function parseChat(v: SQLValue | undefined): ChatCommandRef | null {
   if (typeof v !== "string" || !v) return null;
@@ -246,6 +276,7 @@ function toCommand(r: Row): CommandRow {
     updatedAt: Number(r.updated),
     dispatchedAt: n(r.dispatched),
     chat: parseChat(r.chat),
+    steps: parseSteps(r.steps),
   };
 }
 
@@ -423,7 +454,9 @@ export function applyBridgeEvent(id: string, email: string, ev: BridgeEvent): Co
   if (ev.type === "started") {
     d.prepare(`UPDATE commands SET status = CASE status WHEN 'queued' THEN 'dispatched' ELSE status END, updated = ? WHERE id = ? AND ${active}`).run(now, id);
   } else if (ev.type === "progress") {
-    d.prepare(`UPDATE commands SET progress = ?, updated = ? WHERE id = ? AND ${active}`).run(ev.text.slice(0, PROGRESS_MAX), now, id);
+    const text = ev.text.slice(0, PROGRESS_MAX);
+    const steps = JSON.stringify(appendStep(c.steps, text, now));
+    d.prepare(`UPDATE commands SET progress = ?, steps = ?, updated = ? WHERE id = ? AND ${active}`).run(text, steps, now, id);
   } else {
     const done = ev.type === "done";
     const spoken = done && ev.spoken ? cleanSpoken(ev.spoken) : "";

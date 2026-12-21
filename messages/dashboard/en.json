@@ -162,7 +162,10 @@
       "sendFailed": "Couldn't send.",
       "placeholder": "Ask for a change or a question…",
       "send": "Send",
-      "private": "Only you see this conversation. It runs on your own agent, on your computer."
+      "private": "Only you see this conversation. It runs on your own agent, on your computer.",
+      "thinking": "Thinking",
+      "stepsDone": "See what it did · {count, plural, one {# step} other {# steps}} · {seconds} s",
+      "earlierSteps": "{count, plural, one {# earlier step} other {# earlier steps}}"
     },
     "addBlock": "Add block",
     "addBlockHint": "{agent} can build more: ask it for a mod, a new page or a whole app.",

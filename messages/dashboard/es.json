@@ -162,7 +162,10 @@
       "sendFailed": "No se pudo enviar.",
       "placeholder": "Pide un cambio o pregunta algo…",
       "send": "Enviar",
-      "private": "Solo tú ves esta conversación. Se ejecuta en tu propio agente, en tu ordenador."
+      "private": "Solo tú ves esta conversación. Se ejecuta en tu propio agente, en tu ordenador.",
+      "thinking": "Razonando",
+      "stepsDone": "Ver lo que hizo · {count, plural, one {# paso} other {# pasos}} · {seconds} s",
+      "earlierSteps": "{count, plural, one {# paso anterior} other {# pasos anteriores}}"
     },
     "addBlock": "Añadir bloque",
     "addBlockHint": "{agent} puede crear más: pídele un mod, una página nueva o una app entera.",

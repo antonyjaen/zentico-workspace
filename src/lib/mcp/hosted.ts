@@ -121,11 +121,14 @@ async function runCommand(c: CommandRow, row: TokenRow): Promise<void> {
   const watch = setInterval(() => {
     if (statusesOf(email, [c.id]).get(c.id) === "cancelled") abort.abort(new Error("cancelled"));
   }, 2000);
-  let lastProgress = 0;
+  // Every tool call is a step the dashboard shows; only the model's running text is throttled.
+  let lastNote = 0;
   const progress = (text: string) => {
     const t = text.replace(/\s+/g, " ").trim().slice(0, PROGRESS_MAX);
-    if (!t || Date.now() - lastProgress < 1000) return;
-    lastProgress = Date.now();
+    if (!t) return;
+    const tool = /^Using\s/.test(t);
+    if (!tool && Date.now() - lastNote < 1000) return;
+    if (!tool) lastNote = Date.now();
     applyBridgeEvent(c.id, email, { type: "progress", text: t });
   };
 

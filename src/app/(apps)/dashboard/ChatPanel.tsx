@@ -3,11 +3,13 @@
 // The Dashboard's Claude chat: messages go to the user's OWN Claude Code through their bridge
 // (like "Ask my Claude" in a call). State arrives over the dashboard's SSE stream; this component
 // only sends, cancels and approves / rejects write actions.
-import { ArrowUp, Check, Loader2, PanelRightClose, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowUp, Brain, Check, ChevronRight, Loader2, PanelRightClose, Sparkles, Trash2, Wrench, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { renderMarkdown } from "@/app/(apps)/docs/md/[fileId]/markdown";
+import type { AgentStep } from "@/app/(apps)/meet/claude";
+import { copyFor } from "@/app/(apps)/settings/integrations/copy";
 import { CHAT_TEXT_MAX, isFinalTurn, type ChatState, type TurnView } from "./model";
 import { viewerTimeZone } from "./widgets";
 
@@ -47,7 +49,7 @@ export function ChatPanel({
   useEffect(() => {
     const el = list.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [chat.turns.length, last?.status, last?.progress, last?.result]);
+  }, [chat.turns.length, last?.status, last?.progress, last?.steps.length, last?.result]);
 
   useEffect(() => {
     if (!flash) return;
@@ -172,16 +174,18 @@ export function ChatPanel({
                   </div>
                 </div>
               ))}
+              {running && turn.steps.length > 0 && <Steps steps={turn.steps} start={turn.createdAt} live locale={locale} />}
               {running ? (
                 <div className="flex items-start gap-2 text-[13px] text-ink-mute">
                   <Loader2 size={14} aria-hidden className="mt-0.5 shrink-0 animate-spin" />
                   <span className="min-w-0 flex-1 break-words">
-                    {turn.progress ||
-                      (turn.status === "needs_confirmation"
-                        ? t("needsConfirmation")
-                        : turn.status === "queued" && !chat.bridge.connected
-                          ? t("waitingBridge")
-                          : t("working"))}
+                    {turn.status === "needs_confirmation"
+                      ? t("needsConfirmation")
+                      : turn.status === "queued" && !chat.bridge.connected
+                        ? t("waitingBridge")
+                        : turn.steps.length
+                          ? t("working")
+                          : turn.progress || t("working")}
                   </span>
                   {turn.commandId && (
                     <button type="button" onClick={() => cancel(turn.commandId!)} className="shrink-0 text-[12px] font-medium text-ink-soft underline-offset-2 hover:text-ink hover:underline">
@@ -190,11 +194,17 @@ export function ChatPanel({
                   )}
                 </div>
               ) : turn.status === "done" ? (
-                <div className="min-w-0 text-[13.5px] leading-relaxed text-ink">{renderMarkdown(turn.result ?? "")}</div>
+                <>
+                  <FinishedSteps turn={turn} locale={locale} />
+                  <div className="min-w-0 text-[13.5px] leading-relaxed text-ink">{renderMarkdown(turn.result ?? "")}</div>
+                </>
               ) : (
-                <p className={`text-[13px] ${turn.status === "cancelled" ? "text-ink-mute" : "text-danger"}`}>
-                  {turn.status === "cancelled" ? t("cancelled") : turn.result || t("failed")}
-                </p>
+                <>
+                  <FinishedSteps turn={turn} locale={locale} />
+                  <p className={`text-[13px] ${turn.status === "cancelled" ? "text-ink-mute" : "text-danger"}`}>
+                    {turn.status === "cancelled" ? t("cancelled") : turn.result || t("failed")}
+                  </p>
+                </>
               )}
             </li>
           );
@@ -235,5 +245,102 @@ export function ChatPanel({
         </p>
       </form>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ steps */
+
+const flat = (v: string) => v.replace(/\s+/g, " ").trim();
+
+/** A tool step ("Using mail_search: invoice") as a sentence the user understands, plus its detail. */
+function describeStep(text: string, locale: string): { title: string; detail: string | null } {
+  const m = /^Using\s+([\w.-]+)(?::\s*(.*))?$/.exec(text);
+  if (!m) return { title: text, detail: null };
+  const name = m[1].replace(/^(?:mcp__zentico__|zentico__|zentico\.|zentico_)/, "");
+  const known = copyFor(locale).tools[name];
+  const title = known ? known.replace(/\s*\([^)]*\)/g, "").replace(/[.\s]+$/, "") : name.replace(/^ext_/, "").replace(/__|_/g, " ");
+  return { title, detail: m[2]?.trim() || null };
+}
+
+/** How many of the latest steps show while the agent works; older ones fold behind a link. */
+const LIVE_MAX = 6;
+
+/** The agent's steps as a timeline: tools it used and notes from its reasoning, with elapsed time. */
+function Steps({
+  steps,
+  start,
+  live,
+  locale,
+  hideNote,
+}: {
+  steps: AgentStep[];
+  start: number;
+  live?: boolean;
+  locale: string;
+  hideNote?: (text: string) => boolean;
+}) {
+  const t = useTranslations("dashboard.chat");
+  const [all, setAll] = useState(false);
+  const shown = steps.filter((s) => s.kind === "tool" || !hideNote?.(s.text));
+  if (!shown.length) return null;
+  const hidden = live && !all ? Math.max(0, shown.length - LIVE_MAX) : 0;
+  const visible = shown.slice(hidden);
+  return (
+    <ol className="ml-1.5 flex flex-col border-l border-line pl-3.5 text-[12.5px]">
+      {hidden > 0 && (
+        <li className="pb-1.5">
+          <button type="button" onClick={() => setAll(true)} className="text-ink-mute underline-offset-2 hover:text-ink hover:underline">
+            {t("earlierSteps", { count: hidden })}
+          </button>
+        </li>
+      )}
+      {visible.map((step, i) => {
+        const current = live && i === visible.length - 1;
+        const secs = Math.max(0, Math.round((step.at - start) / 1000));
+        const tool = step.kind === "tool" ? describeStep(step.text, locale) : null;
+        return (
+          <li key={`${step.at}-${hidden + i}`} className="relative flex items-start gap-2 pb-2 last:pb-0">
+            <span className="absolute top-0.5 -left-[22px] grid h-4 w-4 place-items-center rounded-full border border-line bg-sheet text-ink-mute">
+              {current ? <Loader2 size={9} aria-hidden className="animate-spin" /> : tool ? <Wrench size={9} aria-hidden /> : <Brain size={9} aria-hidden />}
+            </span>
+            {tool ? (
+              <span className="min-w-0 flex-1 break-words text-ink-soft">
+                {tool.title}
+                {tool.detail && <span className="text-ink-mute"> · “{tool.detail}”</span>}
+              </span>
+            ) : (
+              <span className="min-w-0 flex-1 break-words text-ink-mute">
+                <span className="font-medium text-ink-soft">{t("thinking")}: </span>
+                <span className="italic">{flat(step.text).length > 280 ? `${flat(step.text).slice(0, 280)}…` : flat(step.text)}</span>
+              </span>
+            )}
+            <span className="shrink-0 pt-px text-[11px] text-ink-mute tabular-nums">+{secs}s</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** A finished turn's steps, folded: "See what it did · 5 steps · 12 s". */
+function FinishedSteps({ turn, locale }: { turn: TurnView; locale: string }) {
+  const t = useTranslations("dashboard.chat");
+  if (!turn.steps.length) return null;
+  // The last note is usually the beginning of the answer itself: don't repeat it as a step.
+  const answer = flat(turn.result ?? "");
+  const hideNote = (text: string) => !!answer && answer.startsWith(flat(text).slice(0, 200));
+  const count = turn.steps.filter((s) => s.kind === "tool" || !hideNote(s.text)).length;
+  if (!count) return null;
+  const seconds = Math.max(1, Math.round((turn.steps[turn.steps.length - 1].at - turn.createdAt) / 1000));
+  return (
+    <details className="group text-[12.5px]">
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded text-ink-mute select-none hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+        <ChevronRight size={13} aria-hidden className="transition-transform duration-200 group-open:rotate-90" />
+        {t("stepsDone", { count, seconds })}
+      </summary>
+      <div className="mt-2">
+        <Steps steps={turn.steps} start={turn.createdAt} locale={locale} hideNote={hideNote} />
+      </div>
+    </details>
   );
 }

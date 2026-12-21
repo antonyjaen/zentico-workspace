@@ -65,7 +65,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node
 import { hostname, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-export const VERSION = "1.4.0";
+export const VERSION = "1.4.1";
 
 /** Agents the bridge can drive: the name reported to the workspace and a label for logs. */
 export const AGENTS = {
@@ -1151,20 +1151,26 @@ async function runCommand(c) {
     return;
   }
 
+  // Sent at most once a second, in order. Every tool call is kept (the dashboard shows them as
+  // steps); the model's running text only keeps its latest version between sends.
   let lastProgress = 0;
-  let pendingProgress = null;
+  const pendingProgress = [];
   let progressTimer = null;
   const progress = (text) => {
-    pendingProgress = text.replace(/\s+/g, " ").trim().slice(0, 500);
-    if (!pendingProgress) return;
+    const t = text.replace(/\s+/g, " ").trim().slice(0, 500);
+    if (!t) return;
+    const isTool = (s) => /^Using\s/.test(s);
+    const last = pendingProgress[pendingProgress.length - 1];
+    if (last != null && !isTool(t) && !isTool(last)) pendingProgress[pendingProgress.length - 1] = t;
+    else if (pendingProgress.length < 50) pendingProgress.push(t);
     const flush = async () => {
       progressTimer = null;
-      if (!pendingProgress) return;
-      const t = pendingProgress;
-      pendingProgress = null;
+      const batch = pendingProgress.splice(0);
       lastProgress = Date.now();
-      if (cfg.once) log(`  … ${t.slice(0, 160)}`);
-      stopIfCancelled(state, await report(c.id, { type: "progress", text: t }));
+      for (const line of batch) {
+        if (cfg.once) log(`  … ${line.slice(0, 160)}`);
+        stopIfCancelled(state, await report(c.id, { type: "progress", text: line }));
+      }
     };
     if (!progressTimer) progressTimer = setTimeout(flush, Math.max(0, 1000 - (Date.now() - lastProgress)));
   };
