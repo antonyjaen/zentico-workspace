@@ -224,10 +224,18 @@ async function account(accountId?: string | null): Promise<string> {
 
 /* ------------------------------------------------------------- validation */
 
-/** Returns a clean node name or null: no '/', no control chars, 1–255 chars, not "." / "..". */
+// Stalwart rejects names with any of the Windows-reserved characters ("Name contains a forbidden
+// character"), so they're swapped for "_" rather than failing the save.
+const FORBIDDEN_NAME_CHARS = /[\\:*?"<>|]/g;
+const storable = (name: string) => name.replace(FORBIDDEN_NAME_CHARS, "_");
+
+/**
+ * Returns a clean node name or null: no '/', no control chars, 1–255 chars, not "." / "..".
+ * Characters Stalwart forbids (\ : * ? " < > |) are replaced with "_".
+ */
 export function validName(v: unknown): string | null {
   if (typeof v !== "string") return null;
-  const s = v.normalize("NFC").trim();
+  const s = storable(v.normalize("NFC")).trim();
   if (!s || s.length > 255 || s === "." || s === "..") return null;
   if (/[\u0000-\u001f\u007f/]/.test(s)) return null;
   return s;
@@ -738,7 +746,7 @@ async function create(props: Record<string, unknown>, accountId?: string | null)
       Object.entries(props)
         .filter(([, v]) => v != null)
         // Stalwart calls the MIME type `mediaType` and rejects `type`.
-        .map(([k, v]) => [k === "type" ? "mediaType" : k, v]),
+        .map(([k, v]) => [k === "type" ? "mediaType" : k, k === "name" && typeof v === "string" ? storable(v) : v]),
     ),
   };
   const r = await jmap([["FileNode/set", { accountId: acc.id, create: { n: clean } }, "s"]], USING);
@@ -800,6 +808,7 @@ export async function updateNode(
 ): Promise<void> {
   const acc = await account(accountId);
   const p: Record<string, unknown> = { ...patch };
+  if (patch.name != null) p.name = storable(patch.name);
   if ("parentId" in patch) p.parentId = patch.parentId ?? (await rootIdOf(acc));
   const r = await jmap([["FileNode/set", { accountId: acc, update: { [id]: p } }, "s"]], USING);
   const err = firstError(r.s, "notUpdated");
