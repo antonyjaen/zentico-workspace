@@ -423,7 +423,7 @@ export function MailboxNav({
                     className={`shrink-0 text-ink-mute transition-transform duration-200 ease-[var(--ease-out-soft)] ${open ? "rotate-90" : ""}`}
                   />
                 </button>
-                {open && <div className="flex flex-col gap-0.5">{g.entries.map((e) => renderEntry(e, false, true))}</div>}
+                {open && <div className="flex flex-col gap-0.5 [&>section+section]:mt-2">{g.entries.map((e) => renderEntry(e, false, true))}</div>}
               </section>
             );
           })
