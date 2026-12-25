@@ -11,7 +11,97 @@ const OpenNav = createContext<(() => void) | null>(null);
 /** Opens the phone/tablet mailbox drawer; null outside the mail layout. */
 export const useOpenMailNav = () => useContext(OpenNav);
 
-const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+/** Desktop sidebar width (px), per browser. */
+const WIDTH_KEY = "zw_mail_nav_width";
+const WIDTH = { min: 200, max: 480, def: 248 };
+const clampWidth = (w: number) => Math.round(Math.min(WIDTH.max, Math.max(WIDTH.min, w)));
+
+/** The desktop (lg+) mail sidebar, resizable by dragging (or arrow keys on) its right edge. */
+export function MailSidebar({ children }: { children: React.ReactNode }) {
+  const t = useTranslations("mailActions.nav");
+  const [width, setWidth] = useState(WIDTH.def);
+  const aside = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    try {
+      const saved = Number(localStorage.getItem(WIDTH_KEY));
+      if (saved) setWidth(clampWidth(saved));
+    } catch {
+      // Storage blocked: default width.
+    }
+  }, []);
+
+  const save = (w: number) => {
+    try {
+      localStorage.setItem(WIDTH_KEY, String(w));
+    } catch {
+      // Not persisted; the width still applies.
+    }
+  };
+  const apply = (w: number) => {
+    const next = clampWidth(w);
+    setWidth(next);
+    save(next);
+  };
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    const left = aside.current?.getBoundingClientRect().left ?? 0;
+    let last = width;
+    const move = (ev: PointerEvent) => {
+      last = clampWidth(ev.clientX - left);
+      setWidth(last);
+    };
+    const up = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
+      document.body.style.removeProperty("cursor");
+      document.body.style.removeProperty("user-select");
+      save(last);
+    };
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
+  };
+
+  return (
+    <aside ref={aside} style={{ width }} className="relative hidden shrink-0 flex-col pl-2 lg:flex">
+      {children}
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={t("resizeSidebar")}
+        title={t("resizeSidebar")}
+        aria-valuemin={WIDTH.min}
+        aria-valuemax={WIDTH.max}
+        aria-valuenow={width}
+        tabIndex={0}
+        onPointerDown={onPointerDown}
+        onDoubleClick={() => apply(WIDTH.def)}
+        onKeyDown={(e) => {
+          const step = e.shiftKey ? 48 : 16;
+          if (e.key === "ArrowLeft") apply(width - step);
+          else if (e.key === "ArrowRight") apply(width + step);
+          else if (e.key === "Home") apply(WIDTH.min);
+          else if (e.key === "End") apply(WIDTH.max);
+          else return;
+          e.preventDefault();
+        }}
+        className="group absolute inset-y-0 -right-1.5 z-10 flex w-3 cursor-col-resize justify-center outline-none"
+      >
+        <span className="h-full w-px bg-transparent transition-colors group-hover:bg-line-strong group-focus-visible:bg-ink group-active:bg-ink" />
+      </div>
+    </aside>
+  );
+}
+
+const FOCUSABLE ='a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 /**
  * Below `lg` the mail sidebar is hidden; this renders the same sidebar content (compose button,

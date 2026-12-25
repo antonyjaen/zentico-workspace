@@ -95,6 +95,8 @@
       "sharedTag": "Shared",
       "readOnlyTag": "Read only",
       "sharedEmpty": "No folders you can read.",
+      "resizeSidebar": "Resize the sidebar",
+      "otherDomain": "Other",
       "addMailbox": "Add account",
       "addMailboxHint": "Sign in with another email address to see its mail here too. Mailboxes shared with you appear on their own.",
       "addMailboxLimit": "You can have up to 5 addresses signed in. Sign out of one to add another.",

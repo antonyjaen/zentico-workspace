@@ -95,6 +95,8 @@
       "sharedTag": "Compartido",
       "readOnlyTag": "Solo lectura",
       "sharedEmpty": "No hay carpetas que puedas leer.",
+      "resizeSidebar": "Cambiar el ancho del panel",
+      "otherDomain": "Otras",
       "addMailbox": "Añadir cuenta",
       "addMailboxHint": "Inicia sesión con otra dirección de correo para ver también su correo aquí. Los buzones compartidos contigo aparecen solos.",
       "addMailboxLimit": "Puedes tener hasta 5 direcciones con sesión iniciada. Cierra la sesión de una para añadir otra.",

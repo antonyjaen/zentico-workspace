@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { ComposeButton, ComposeButtonFallback } from "./compose/ComposeButton";
 import { Composer } from "./compose/Composer";
 import { MailboxNav } from "./MailboxNav";
-import { MailNavDrawer } from "./MailNavDrawer";
+import { MailNavDrawer, MailSidebar } from "./MailNavDrawer";
 import { listAccounts, type AccountSummary } from "@/lib/auth";
 import { getMailAccounts, getMailboxes, type Mailbox, type MailAccount } from "@/lib/mail";
 import { SETTINGS_CAP, accountFor, getLabels } from "@/lib/mail-settings";
@@ -51,7 +51,7 @@ export default async function MailLayout({ children }: { children: React.ReactNo
 
   return (
     <MailNavDrawer nav={nav}>
-      <aside className="hidden w-[248px] shrink-0 flex-col pl-2 lg:flex">{nav}</aside>
+      <MailSidebar>{nav}</MailSidebar>
       <main className="sheet flex min-w-0 flex-1 flex-col overflow-hidden">{children}</main>
       <Suspense fallback={null}>
         <Composer />
