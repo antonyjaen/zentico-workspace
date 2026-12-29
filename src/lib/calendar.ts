@@ -355,7 +355,11 @@ async function getAccountEvents(
     expanded = false;
     r = await run(false);
   }
-  const events = ((r.g.list as Raw[]) ?? []).map((raw) => normalizeEvent(raw, displayTz, myEmail, accountId, account.primary));
+  // An organizer's cancellation leaves the attendee's copy with status "cancelled" (RFC 5546):
+  // it no longer happens, so it isn't listed (nor reminded, nor counted as a pending invitation).
+  const events = ((r.g.list as Raw[]) ?? [])
+    .filter((raw) => raw.status !== "cancelled")
+    .map((raw) => normalizeEvent(raw, displayTz, myEmail, accountId, account.primary));
   return { events, expanded };
 }
 
@@ -388,6 +392,26 @@ export async function getEvents(
     .filter((e) => e.utcEnd > afterMs - DAY_MS && e.utcStart < beforeMs + DAY_MS)
     .sort((a, b) => a.utcStart - b.utcStart || b.utcEnd - a.utcEnd);
   return { events, expanded: results[0].expanded };
+}
+
+const zoneSaved = new Set<string>();
+
+/**
+ * Saves the browser's time zone on my default calendar when it has none, once per user and
+ * process. Tools without a browser (MCP, the built-in assistant) and CalDAV clients then read the
+ * real zone instead of guessing it from the events I happened to create.
+ */
+export async function rememberTimeZone(email: string, tz: string): Promise<void> {
+  const key = email.toLowerCase();
+  if (zoneSaved.has(key)) return;
+  zoneSaved.add(key);
+  const accountId = await calendarAccount();
+  const own = (await getCalendars()).filter((c) => c.accountId === accountId && !c.owner && c.mayWrite);
+  const cal = own.find((c) => c.isDefault) ?? own[0];
+  if (!cal || cal.timeZone) return;
+  const r = await jmap([["Calendar/set", { accountId, update: { [cal.id]: { timeZone: tz } } }, "s"]], CAL_USING);
+  const err = (r.s.notUpdated as Record<string, { type?: string }> | undefined)?.[cal.id];
+  if (err) console.error("[calendar] saving the time zone:", err.type);
 }
 
 /** One stored event, raw (as JSCalendar). */

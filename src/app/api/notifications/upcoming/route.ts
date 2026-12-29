@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { isTimeZone, TZ_COOKIE, zonedParts } from "@/app/(apps)/calendar/time";
 import { getSession } from "@/lib/auth";
-import { getEvents } from "@/lib/calendar";
+import { getEvents, rememberTimeZone } from "@/lib/calendar";
 import { jsonError } from "@/lib/chat/http";
 import { getPrefs, notify } from "@/lib/notifications/store";
 import { DEFAULT_REMINDER_MIN, type UpcomingEvent } from "@/lib/notifications/types";
@@ -24,6 +24,7 @@ export async function GET() {
   }
   const cookieTz = (await cookies()).get(TZ_COOKIE)?.value;
   const tz = isTimeZone(cookieTz) ? cookieTz : "UTC";
+  if (isTimeZone(cookieTz)) void rememberTimeZone(session.email, cookieTz).catch((e) => console.error("[calendar] time zone:", e instanceof Error ? e.message : e));
   const now = Date.now();
 
   let all: Awaited<ReturnType<typeof getEvents>>["events"];
