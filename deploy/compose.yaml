@@ -5,7 +5,10 @@
 # Caddy, LiveKit and Egress use the host network; everything else publishes only on 127.0.0.1
 # except Stalwart's mail ports. Optional services are Compose profiles:
 #   office  → Collabora Online (Docs)        whisper → speaches (meeting transcripts)
-# e.g. COMPOSE_PROFILES=office,whisper in ./.env.
+#   design  → OpenPencil editor + engine (designs, .fig); build the images from deploy/openpencil:
+#             docker build --target editor -t zentico-openpencil:v0.19.0 openpencil
+#             docker build --target engine -t zentico-openpencil-engine:v0.19.0 openpencil
+# e.g. COMPOSE_PROFILES=office,whisper,design in ./.env.
 
 services:
   caddy:
@@ -109,6 +112,26 @@ services:
       - "127.0.0.1:9980:9980"
     extra_hosts:
       - "team.${DOMAIN}:host-gateway"
+
+  # OpenPencil's browser editor (static files), on its own origin design.${DOMAIN}; only the
+  # workspace may frame it.
+  openpencil:
+    profiles: [design]
+    image: zentico-openpencil:v0.19.0
+    restart: unless-stopped
+    environment:
+      EMBEDDER_ORIGIN: "https://team.${DOMAIN}"
+    ports:
+      - "127.0.0.1:8095:8080"
+
+  # Runs OpenPencil's editor tools headless for the agent's design_* tools. Internal only: the app
+  # reaches it at http://openpencil-engine:8090 (OPENPENCIL_ENGINE_URL).
+  openpencil-engine:
+    profiles: [design]
+    image: zentico-openpencil-engine:v0.19.0
+    restart: unless-stopped
+    environment:
+      ENGINE_TOKEN: "${OPENPENCIL_ENGINE_TOKEN:-}"
 
 volumes:
   workspace_data:

@@ -39,7 +39,7 @@ const MAX_STEPS = 20;
 const TOOL_TIMEOUT_MS = 180_000;
 const RUN_TIMEOUT_MS = 15 * 60_000;
 /** The bridge's default API-mode tools (DEFAULT_API_TOOLS in tools/zentico-bridge.mjs). */
-const TOOL_PREFIXES = ["whoami", "mail_", "calendar_", "contacts_", "directory_", "drive_", "docs_", "chat_", "tasks_", "meet", "whiteboard_"];
+const TOOL_PREFIXES = ["whoami", "mail_", "calendar_", "contacts_", "directory_", "drive_", "docs_", "design_", "chat_", "tasks_", "meet", "whiteboard_"];
 
 /** Whether the workspace can offer the built-in assistant (its MiniMax key is configured). */
 export const hostedAvailable = () => apiKey() !== "";

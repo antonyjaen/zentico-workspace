@@ -114,6 +114,18 @@
       "previewLabel": "Preview",
       "empty": "Start writing in Markdown…",
       "emptyPreview": "Nothing to preview yet."
-    }
+    },
+    "designStatus": {
+      "loading": "Opening…",
+      "saved": "Saved",
+      "edited": "Unsaved changes",
+      "saving": "Saving…",
+      "error": "Couldn't open or save"
+    },
+    "designAgentChanged": "The assistant changed this design",
+    "designChangedElsewhere": "This design changed while you were editing it.",
+    "designReload": "Load the new version",
+    "designNotConfigured": "The design editor isn't set up",
+    "designNotConfiguredHint": "An administrator needs to deploy OpenPencil and set OPENPENCIL_URL."
   }
 }

@@ -197,6 +197,12 @@ export const docsHref = (id: string) => openHref(id, "text", "drive");
  * the user's own drive, so shared files keep the regular preview.
  */
 export function nativeEditorHref(item: { id: string; name: string; isFolder: boolean; accountId: string | null }): string | null {
-  if (item.isFolder || item.accountId || !nativeKind(item.name)) return null;
+  if (item.isFolder) return null;
+  // Designs open in OpenPencil, also from a drive shared with the user.
+  if (item.name.toLowerCase().endsWith(".fig")) {
+    const href = openHref(item.id, item.name, "drive");
+    return item.accountId ? `${href}&account=${encodeURIComponent(item.accountId)}` : href;
+  }
+  if (item.accountId || !nativeKind(item.name)) return null;
   return openHref(item.id, item.name, "drive");
 }

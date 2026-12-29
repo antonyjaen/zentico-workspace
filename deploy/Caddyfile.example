@@ -21,3 +21,9 @@ office.example.com {
 	reverse_proxy localhost:9980
 }
 # END office
+
+# BEGIN design (OpenPencil, profile "design"; remove this block without it)
+design.example.com {
+	reverse_proxy localhost:8095
+}
+# END design

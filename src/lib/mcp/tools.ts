@@ -12,6 +12,7 @@ import { CONNECT_TOOLS } from "./connect-tools";
 import { DASHBOARD_TOOLS } from "./dashboard-tools";
 import { isExtToolName, runExtTool } from "./ext-tools";
 import type { Scope } from "./db";
+import { DESIGN_TOOLS } from "./design-tools";
 import { DRIVE_TOOLS } from "./drive-tools";
 import { appUrl, iso, type Tool } from "./kit";
 import { MAIL_TOOLS } from "./mail-tools";
@@ -44,6 +45,7 @@ const TOOLS: Tool[] = [
   ...BOOKING_TOOLS,
   ...PEOPLE_TOOLS,
   ...DRIVE_TOOLS,
+  ...DESIGN_TOOLS,
   ...CHAT_TOOLS,
   ...TASK_TOOLS,
   ...MEETING_TOOLS,

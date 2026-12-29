@@ -193,7 +193,7 @@ async function writeText(opts: {
 }
 
 /** Creates a file (unique name in the folder), or replaces a same-named file when `overwrite`. */
-async function storeFile(opts: {
+export async function storeFile(opts: {
   name: string;
   folderId: string | null;
   body: ArrayBuffer;

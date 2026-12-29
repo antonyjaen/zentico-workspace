@@ -438,7 +438,9 @@ function ItemView({
     // Each person opens the document with their own rights (Collabora joins them as co-editors); the
     // owner's agent edits it live through the open editor (docs_live_edit).
     const d = item.data as { fileId?: string; accountId?: string; name?: string; owner?: string };
-    const src = d.fileId && d.accountId ? `/embed/doc/${encodeURIComponent(d.fileId)}?account=${encodeURIComponent(d.accountId)}` : null;
+    // Designs (.fig) open in OpenPencil, office documents in Collabora.
+    const route = (d.name ?? "").toLowerCase().endsWith(".fig") ? "design" : "doc";
+    const src = d.fileId && d.accountId ? `/embed/${route}/${encodeURIComponent(d.fileId)}?account=${encodeURIComponent(d.accountId)}` : null;
     return (
       <div className="flex h-full flex-col">
         {header}

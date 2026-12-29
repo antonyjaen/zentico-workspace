@@ -7,6 +7,7 @@ import { ROOM_PATTERN } from "@/app/(apps)/meet/shared";
 import { STAGE_LIMITS, type ListEntry, type StageItem, type StageOp } from "@/app/(apps)/meet/stage-types";
 import { getNode, ID as DRIVE_ID, resolveAccount } from "../drive";
 import { listParticipants } from "../livekit-api";
+import { isDesignName } from "../design";
 import { docKind } from "../wopi";
 import {
   AGENT_RATE,
@@ -468,7 +469,7 @@ export const MEETING_STAGE_TOOLS: Tool[] = [
   {
     name: "meeting_stage_show_document",
     description:
-      "Puts an office document (Writer, Calc, Impress) on the call's stage: it opens in Collabora for everyone in the call, each person with their own access, and your live edits (docs_live_edit with the same fileId/accountId) appear for all of them as you type. People who can't open the file see a note; share it with them through drive_share (editor to co-edit, viewer to watch). Returns the card id and who is in the call.",
+      "Puts an office document (Writer, Calc, Impress) or a design (.fig, OpenPencil) on the call's stage: it opens for everyone in the call (Collabora / OpenPencil), each person with their own access, and your live edits (docs_live_edit with the same fileId/accountId) appear for all of them as you type. People who can't open the file see a note; share it with them through drive_share (editor to co-edit, viewer to watch). Returns the card id and who is in the call.",
     inputSchema: {
       type: "object",
       properties: {
@@ -493,7 +494,8 @@ export const MEETING_STAGE_TOOLS: Tool[] = [
       if (!account) throw new ToolError("Unknown account");
       const node = await getNode(fileId, account.id);
       if (!node || node.isFolder) throw new ToolError("Document not found");
-      if (!docKind(node.name)) throw new ToolError(`"${node.name}" is not an office document (Writer, Calc or Impress)`);
+      const design = isDesignName(node.name);
+      if (!design && !docKind(node.name)) throw new ToolError(`"${node.name}" is not an office document (Writer, Calc, Impress) or a design (.fig)`);
       const out = await guard(() =>
         applyOps(room, actor, [
           {
@@ -513,7 +515,9 @@ export const MEETING_STAGE_TOOLS: Tool[] = [
         cardId: out.ids[0],
         document: { fileId: node.id, ...(account.isPrimary ? {} : { accountId: account.id }), name: node.name },
         othersInTheCall: people,
-        next: "Edit it live with docs_live_edit (it is open in your stage view). If someone can't open it, share it with drive_share.",
+        next: design
+          ? "Change it with design_call (same fileId/accountId); everyone's stage view reloads it as you do. If someone can't open it, share it with drive_share."
+          : "Edit it live with docs_live_edit (it is open in your stage view). If someone can't open it, share it with drive_share.",
       };
     },
   },

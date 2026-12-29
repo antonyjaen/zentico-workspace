@@ -95,6 +95,8 @@ export type EditorFrom = "drive" | "docs";
 
 /** Editor for a file: Collabora for office files, the built-in editors for whiteboards / Markdown. */
 export function openHref(id: string, kindOrName: DocKind | string, from?: EditorFrom): string {
+  // Designs (.fig) open in the OpenPencil editor.
+  if (extOf(kindOrName) === "fig") return `/docs/design/${encodeURIComponent(id)}${from ? `?from=${from}` : ""}`;
   const k = DOC_KINDS.includes(kindOrName as DocKind) ? (kindOrName as DocKind) : nativeKind(kindOrName);
   const base = k && isNativeKind(k) ? `/docs/${NATIVE[k].route}/${encodeURIComponent(id)}` : editHref(id);
   return from ? `${base}?from=${from}` : base;
