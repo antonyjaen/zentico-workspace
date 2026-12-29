@@ -311,6 +311,9 @@ export function normalizeEvent(raw: Raw, displayTz: string, myEmail: string, acc
 const utcDate = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 
 /** Events of one account overlapping [afterMs, beforeMs); see getEvents. */
+/** Largest UTC offset (UTC+14), the most Stalwart's expanded time-range filter can be off by. */
+const ZONE_SLACK_MS = 14 * 3_600_000;
+
 async function getAccountEvents(
   account: CalAccount,
   afterMs: number,
@@ -326,7 +329,10 @@ async function getAccountEvents(
           "CalendarEvent/query",
           {
             accountId,
-            filter: { after: utcDate(afterMs), before: utcDate(beforeMs) },
+            // Stalwart applies after/before as wall times in `timeZone` when expanding (an event at
+            // 03:00 in America/Guatemala was missed by a query for that day), so the window is
+            // widened by the largest UTC offset; callers filter to the exact range.
+            filter: { after: utcDate(afterMs - ZONE_SLACK_MS), before: utcDate(beforeMs + ZONE_SLACK_MS) },
             ...(expand ? { expandRecurrences: true, timeZone: displayTz } : {}),
           },
           "q",
@@ -491,6 +497,7 @@ export async function createMeetingEvent(input: MeetingEventInput): Promise<{ id
       "@type": "Participant",
       name: me.name,
       email: me.email,
+      calendarAddress: `mailto:${me.email}`,
       sendTo: { imip: `mailto:${me.email}` },
       roles: { owner: true, attendee: true },
       participationStatus: "accepted",
@@ -501,6 +508,7 @@ export async function createMeetingEvent(input: MeetingEventInput): Promise<{ id
         "@type": "Participant",
         ...(g.name ? { name: g.name } : {}),
         email,
+        calendarAddress: `mailto:${email}`,
         sendTo: { imip: `mailto:${email}` },
         roles: { attendee: true },
         participationStatus: "needs-action",
@@ -512,6 +520,10 @@ export async function createMeetingEvent(input: MeetingEventInput): Promise<{ id
   // Stalwart rejects explicit nulls on create, so optional properties are only set when present.
   const event: Raw = {
     "@type": "Event",
+    // Stalwart sends invitations only with an explicit uid, an organizerCalendarAddress and
+    // participants that carry calendarAddress; without them it creates the event and silently
+    // sends nothing.
+    uid: crypto.randomUUID(),
     calendarIds: { [calendar.id]: true },
     title: input.title,
     start: input.start,
@@ -524,6 +536,7 @@ export async function createMeetingEvent(input: MeetingEventInput): Promise<{ id
   if (guests.length) {
     event.participants = participants;
     event.replyTo = { imip: `mailto:${me.email}` };
+    event.organizerCalendarAddress = `mailto:${me.email}`;
   }
 
   const r = await jmap(

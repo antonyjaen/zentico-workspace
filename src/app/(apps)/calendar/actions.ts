@@ -160,6 +160,9 @@ function buildParticipants(
     "@type": "Participant",
     name: (mine?.p.name as string | undefined) ?? me.name,
     email: me.email,
+    // Stalwart only sends invitations when participants carry calendarAddress (sendTo alone is
+    // silently ignored) and the event names its organizer (organizerCalendarAddress below).
+    calendarAddress: `mailto:${me.email}`,
     sendTo: { imip: `mailto:${me.email}` },
     roles: { owner: true, attendee: true },
     participationStatus: "accepted",
@@ -173,6 +176,7 @@ function buildParticipants(
       expectReply: true,
       ...(prev?.p ?? {}),
       email,
+      calendarAddress: `mailto:${email}`,
       sendTo: { imip: `mailto:${email}` },
       roles: optional ? { attendee: true, optional: true } : { attendee: true },
     };
@@ -223,6 +227,7 @@ export async function saveEvent(id: string | null, input: EventInput): Promise<A
       locations: v.location ? { [newKey()]: { "@type": "Location", name: v.location } } : null,
       participants,
       replyTo: participants ? { imip: `mailto:${me.email}` } : null,
+      organizerCalendarAddress: participants ? `mailto:${me.email}` : null,
       alerts: buildAlerts(v.alerts),
     };
     if (v.recurrence !== "keep") {
@@ -238,7 +243,8 @@ export async function saveEvent(id: string | null, input: EventInput): Promise<A
       setErrors(r.s, id);
       return id;
     }
-    const create = { "@type": "Event", ...event };
+    // An explicit uid: without one Stalwart skips the invitations (ItipError::MissingUid, swallowed).
+    const create = { "@type": "Event", uid: crypto.randomUUID(), ...event };
     for (const k of Object.keys(create)) if ((create as Raw)[k] === null) delete (create as Raw)[k];
     const r = await jmap(
       [["CalendarEvent/set", { accountId, create: { new: create }, sendSchedulingMessages }, "s"]],

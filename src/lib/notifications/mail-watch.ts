@@ -4,6 +4,7 @@
 // Only from / subject / preview are fetched, never bodies. The access token is the one from the
 // newest stream connection (streams reconnect before it expires, see the route). Server-only.
 import { threadHref } from "@/app/(apps)/mail/hrefs";
+import { importInvites, recentInviteCandidates, type InviteContext } from "../calendar-invites";
 import { env } from "../env";
 import { normEmail, notify } from "./store";
 
@@ -31,6 +32,10 @@ type Watcher = {
   eventSourceUrl?: string | null;
   accountId?: string;
   inboxId?: string;
+  junkId?: string;
+  trashId?: string;
+  calendarAccountId?: string;
+  downloadUrl?: string;
   state?: string;
   pushLive: boolean;
   checking: boolean;
@@ -44,11 +49,11 @@ const watchers = (g.__zwMailWatchers ??= new Map());
 
 class AuthError extends Error {}
 
-async function call(w: Watcher, calls: [string, Raw, string][]): Promise<Record<string, Raw>> {
+async function call(w: Watcher, calls: [string, Raw, string][], using: string[] = MAIL): Promise<Record<string, Raw>> {
   const res = await fetch(w.apiUrl!, {
     method: "POST",
     headers: { Authorization: `Bearer ${w.token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ using: MAIL, methodCalls: calls }),
+    body: JSON.stringify({ using, methodCalls: calls }),
     cache: "no-store",
     signal: w.abort.signal,
   });
@@ -68,19 +73,25 @@ async function setup(w: Watcher): Promise<void> {
   });
   if (res.status === 401) throw new AuthError();
   if (!res.ok) throw new Error(`JMAP session ${res.status}`);
-  const session = (await res.json()) as { apiUrl?: string; eventSourceUrl?: string; primaryAccounts?: Record<string, string> };
+  const session = (await res.json()) as { apiUrl?: string; eventSourceUrl?: string; downloadUrl?: string; primaryAccounts?: Record<string, string> };
   const accountId = session.primaryAccounts?.["urn:ietf:params:jmap:mail"];
   if (!session.apiUrl || !accountId) throw new Error("No mail account");
   w.apiUrl = session.apiUrl;
   w.accountId = accountId;
   w.eventSourceUrl = session.eventSourceUrl ?? null;
+  w.downloadUrl = session.downloadUrl;
+  w.calendarAccountId = session.primaryAccounts?.["urn:ietf:params:jmap:calendars"];
   const r = await call(w, [
     ["Mailbox/query", { accountId, filter: { role: "inbox" } }, "m"],
+    ["Mailbox/query", { accountId, filter: { role: "junk" } }, "j"],
+    ["Mailbox/query", { accountId, filter: { role: "trash" } }, "t"],
     ["Email/get", { accountId, ids: [] }, "e"],
   ]);
   const inbox = (r.m?.ids as string[] | undefined)?.[0];
   if (!inbox) throw new Error("No inbox");
   w.inboxId = inbox;
+  w.junkId = (r.j?.ids as string[] | undefined)?.[0];
+  w.trashId = (r.t?.ids as string[] | undefined)?.[0];
   w.state = typeof r.e?.state === "string" ? r.e.state : undefined;
 }
 
@@ -111,12 +122,47 @@ async function check(w: Watcher): Promise<void> {
       if (c.hasMoreChanges === true) w.again = true;
       const created = ((c.created as string[] | undefined) ?? []).slice(-50);
       if (created.length) await announce(w, created);
+      const invites = inviteContext(w);
+      if (created.length && invites) await importInvites(invites, created, w.trashId);
     } while (w.again && !w.stopped);
   } catch (e) {
     if (e instanceof AuthError) w.needsToken = true;
     else if (!w.stopped) console.error("[notifications] mail check:", e instanceof Error ? e.message : e);
   } finally {
     w.checking = false;
+  }
+}
+
+/** What lib/calendar-invites needs to add email invitations to this user's calendar. */
+function inviteContext(w: Watcher): InviteContext | null {
+  if (!w.accountId || !w.calendarAccountId || !w.downloadUrl) return null;
+  let authServId = "";
+  try {
+    authServId = new URL(env.issuer).hostname;
+  } catch {
+    return null;
+  }
+  return {
+    email: w.email,
+    token: w.token,
+    jmap: (using, calls) => call(w, calls, using),
+    mailAccountId: w.accountId,
+    calendarAccountId: w.calendarAccountId,
+    downloadUrl: w.downloadUrl,
+    authServId,
+    signal: w.abort.signal,
+  };
+}
+
+/** Once per watcher start: invitations of the last 30 days that arrived while nobody was watching. */
+async function catchUpInvites(w: Watcher): Promise<void> {
+  const ctx = inviteContext(w);
+  if (!ctx || w.stopped) return;
+  try {
+    const ids = await recentInviteCandidates(ctx, [w.inboxId!, ...(w.junkId ? [w.junkId] : [])]);
+    if (ids.length) await importInvites(ctx, ids, w.trashId);
+  } catch (e) {
+    if (!w.stopped) console.error("[invites] catch-up:", e instanceof Error ? e.message : e);
   }
 }
 
@@ -265,6 +311,7 @@ async function run(w: Watcher): Promise<void> {
   if (w.stopped) return;
   schedulePoll(w);
   if (w.eventSourceUrl) void push(w);
+  void catchUpInvites(w);
 }
 
 /**
