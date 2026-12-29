@@ -1243,8 +1243,18 @@ export const DRIVE_TOOLS: Tool[] = [
       for (const raw of args.changes as Args[]) {
         const el = byId.get(String(raw?.id ?? ""));
         if (!el) throw new ToolError(`No element "${String(raw?.id ?? "")}" on that whiteboard`);
+        // whiteboard_add_elements names these label / backgroundColor / strokeColor / width /
+        // height: take those too, so an agent reusing them isn't silently ignored.
+        const patch = {
+          ...raw,
+          text: raw.text ?? raw.label,
+          fill: raw.fill ?? raw.backgroundColor,
+          stroke: raw.stroke ?? raw.strokeColor,
+          w: raw.w ?? raw.width,
+          h: raw.h ?? raw.height,
+        };
         // patchElement edits in place; a label it creates for an unlabelled shape is new.
-        for (const c of patchElement(el, raw as Parameters<typeof patchElement>[1], byId)) {
+        for (const c of patchElement(el, patch as Parameters<typeof patchElement>[1], byId)) {
           if (!scene.elements.includes(c)) {
             scene.elements.push(c);
             byId.set(c.id, c);
