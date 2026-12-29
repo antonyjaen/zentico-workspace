@@ -24,6 +24,8 @@ type Watcher = {
   email: string;
   token: string;
   refs: number;
+  /** Streams that want new-mail notifications; the rest only keep invitations flowing. */
+  notifyRefs: number;
   stopped: boolean;
   linger?: ReturnType<typeof setTimeout>;
   poll?: ReturnType<typeof setTimeout>;
@@ -121,7 +123,7 @@ async function check(w: Watcher): Promise<void> {
       w.state = c.newState;
       if (c.hasMoreChanges === true) w.again = true;
       const created = ((c.created as string[] | undefined) ?? []).slice(-50);
-      if (created.length) await announce(w, created);
+      if (created.length && w.notifyRefs > 0) await announce(w, created);
       const invites = inviteContext(w);
       if (created.length && invites) await importInvites(invites, created, w.trashId);
     } while (w.again && !w.stopped);
@@ -318,7 +320,7 @@ async function run(w: Watcher): Promise<void> {
  * A stream for this user opened: start (or keep) their watcher with the freshest token. Returns
  * the release function to call when that stream closes.
  */
-export function watchMail(email: string, token: string): () => void {
+export function watchMail(email: string, token: string, notifications = true): () => void {
   const key = normEmail(email);
   let w = watchers.get(key);
   if (!w || w.stopped) {
@@ -326,6 +328,7 @@ export function watchMail(email: string, token: string): () => void {
       email: key,
       token,
       refs: 0,
+      notifyRefs: 0,
       stopped: false,
       abort: new AbortController(),
       pushLive: false,
@@ -341,12 +344,14 @@ export function watchMail(email: string, token: string): () => void {
   }
   clearTimeout(w.linger);
   w.refs += 1;
+  if (notifications) w.notifyRefs += 1;
   const watcher = w;
   let released = false;
   return () => {
     if (released) return;
     released = true;
     watcher.refs -= 1;
+    if (notifications) watcher.notifyRefs -= 1;
     if (watcher.refs > 0) return;
     clearTimeout(watcher.linger);
     watcher.linger = setTimeout(() => {
