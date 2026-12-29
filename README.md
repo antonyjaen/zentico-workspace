@@ -121,33 +121,33 @@ Solid boxes are required; dashed boxes are optional.
 ```mermaid
 flowchart TB
   subgraph clients["Clients"]
-    browser["Browser · desktop app · mobile app"]
-    native["Native mail / calendar apps"]
-    agent["Your AI agent<br/>Claude Code · Codex · Gemini CLI"]
+    browser["Browser<br/>desktop · mobile app"]
+    native["Mail and<br/>calendar apps"]
+    agent["Your AI agent<br/>Claude Code, Codex…"]
   end
 
   subgraph server["Your server: Docker Compose"]
-    caddy["Caddy<br/>TLS reverse proxy · :80 :443"]
-    app["Zentico Workspace<br/>Next.js · team.DOMAIN"]
-    data[("DATA_DIR volume<br/>SQLite · chat files · recordings")]
-    stalwart["Stalwart<br/>mail · calendars · contacts · files · sign-in<br/>mail.DOMAIN"]
-    livekit["LiveKit<br/>video calls · meet.DOMAIN"]
+    caddy["Caddy<br/>HTTPS proxy<br/>:80 :443"]
+    app["Zentico<br/>Workspace<br/>team.DOMAIN"]
+    data[("DATA_DIR<br/>SQLite, files,<br/>recordings")]
+    stalwart["Stalwart<br/>mail, calendar,<br/>contacts, files,<br/>sign-in<br/>mail.DOMAIN"]
+    livekit["LiveKit<br/>video calls<br/>meet.DOMAIN"]
     redis[("Redis")]
-    egress["LiveKit Egress<br/>call recording"]
-    collabora["Collabora Online<br/>office.DOMAIN"]
-    whisper["Whisper (speaches)<br/>meeting transcripts"]
+    egress["LiveKit<br/>Egress<br/>recording"]
+    collabora["Collabora<br/>office docs<br/>office.DOMAIN"]
+    whisper["Whisper<br/>transcripts"]
   end
 
   subgraph external["Outside services"]
     le["Let's Encrypt<br/>certificates"]
-    minimax["MiniMax API<br/>built-in assistant"]
-    oauth["GitHub · Google · Atlassian<br/>Notion · Slack"]
-    rclone["Backup target<br/>rclone remote (e.g. Google Drive)"]
+    minimax["MiniMax API<br/>built-in<br/>assistant"]
+    oauth["GitHub, Google,<br/>Atlassian,<br/>Notion, Slack"]
+    rclone["Backups<br/>rclone remote"]
   end
 
   browser -- HTTPS --> caddy
   agent -- "MCP + bridge" --> caddy
-  native -- "IMAP · SMTP · CalDAV · CardDAV<br/>:25 :465 :587 :993 :4190" --> stalwart
+  native -- "IMAP, SMTP,<br/>CalDAV, CardDAV" --> stalwart
 
   caddy --> app
   caddy --> stalwart
@@ -155,18 +155,18 @@ flowchart TB
   caddy --> collabora
   caddy -. ACME .-> le
 
-  app -- "OIDC sign-in · JMAP + push" --> stalwart
-  app -- "tokens · server API" --> livekit
+  app -- "OIDC, JMAP" --> stalwart
+  app -- "tokens, API" --> livekit
   app --- data
   livekit --- redis
   egress --- redis
   egress -- MP4 --> data
   collabora -- WOPI --> app
-  app -- "speech to text" --> whisper
-  app -. "hosted agent" .-> minimax
-  app -. "connected accounts (OAuth)" .-> oauth
-  data -. "backup.sh, nightly" .-> rclone
-  stalwart -. "backup.sh, nightly" .-> rclone
+  app -- "audio" --> whisper
+  app -.-> minimax
+  app -. OAuth .-> oauth
+  data -. nightly .-> rclone
+  stalwart -. nightly .-> rclone
 
   classDef optional stroke-dasharray: 5 4
   class collabora,whisper,egress,minimax,oauth,rclone optional
