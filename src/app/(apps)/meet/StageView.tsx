@@ -20,6 +20,7 @@ import {
   Square,
   StickyNote,
   Table2,
+  FileText,
   Trash2,
   Undo2,
   X,
@@ -50,6 +51,7 @@ const ICONS: Record<StageKind, typeof Shapes> = {
   agenda: ListOrdered,
   checklist: CheckSquare,
   table: Table2,
+  doc: FileText,
 };
 
 const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10);
@@ -398,7 +400,9 @@ function ItemView({
     // Removing is for everyone in the call: ask first unless the item is empty.
     const d = item.data;
     const empty =
-      item.kind === "board"
+      item.kind === "doc"
+        ? false
+        : item.kind === "board"
         ? ![...(stage.data.boards[item.id]?.values() ?? [])].some((e) => !e.isDeleted)
         : item.kind === "notes"
           ? !String(d.markdown ?? "").trim()
@@ -430,6 +434,29 @@ function ItemView({
     </div>
   );
 
+  if (item.kind === "doc") {
+    // Each person opens the document with their own rights (Collabora joins them as co-editors); the
+    // owner's agent edits it live through the open editor (docs_live_edit).
+    const d = item.data as { fileId?: string; accountId?: string; name?: string; owner?: string };
+    const src = d.fileId && d.accountId ? `/embed/doc/${encodeURIComponent(d.fileId)}?account=${encodeURIComponent(d.accountId)}` : null;
+    return (
+      <div className="flex h-full flex-col">
+        {header}
+        <div className="relative min-h-0 flex-1 px-2 pb-2">
+          {src ? (
+            <iframe
+              key={src}
+              src={src}
+              title={d.name || item.title}
+              allow="clipboard-read; clipboard-write; fullscreen"
+              className="h-full w-full rounded-md border border-line bg-sheet"
+            />
+          ) : null}
+        </div>
+        {d.owner && <p className="shrink-0 px-3 pb-2 text-[12px] text-ink-mute">{t("stageDocBy", { owner: d.owner })}</p>}
+      </div>
+    );
+  }
   if (item.kind === "board") {
     const elements = stage.data.boards[item.id] ?? EMPTY_BOARD;
     return (

@@ -6,7 +6,8 @@
 /** Server → room data messages: StageMessage. Never sent by peers (they carry no participant). */
 export const STAGE_TOPIC = "zw-stage";
 
-export const STAGE_KINDS = ["board", "notes", "decisions", "actions", "agenda", "checklist", "table"] as const;
+// "doc": an office document from someone's Drive, open in Collabora for everyone in the call.
+export const STAGE_KINDS = ["board", "notes", "decisions", "actions", "agenda", "checklist", "table", "doc"] as const;
 export type StageKind = (typeof STAGE_KINDS)[number];
 export type CardKind = Exclude<StageKind, "board">;
 export const LIST_KINDS = ["decisions", "actions", "agenda", "checklist"] as const;
@@ -40,7 +41,9 @@ export type ListEntry = { id: string; text: string; done?: boolean; assignee?: s
 export type CardData =
   | { kind: "notes"; markdown: string }
   | { kind: ListKind; entries: ListEntry[]; current?: string | null }
-  | { kind: "table"; columns: string[]; rows: string[][] };
+  | { kind: "table"; columns: string[]; rows: string[][] }
+  /** accountId: the Drive account holding the file (its owner's); owner: who put it on the stage. */
+  | { kind: "doc"; fileId: string; accountId: string; name: string; owner: string };
 
 export type StageItem = {
   id: string;

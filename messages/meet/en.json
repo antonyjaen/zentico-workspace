@@ -281,6 +281,8 @@
     "stageKind_actions": "Action items",
     "stageKind_agenda": "Agenda",
     "stageKind_checklist": "Checklist",
+    "stageKind_doc": "Document",
+    "stageDocBy": "Shared by {owner}. If it says you have no access, ask them to share the file with you.",
     "stageKind_table": "Table",
     "stageAdd": "Add to the stage",
     "stageSave": "Save to Drive",

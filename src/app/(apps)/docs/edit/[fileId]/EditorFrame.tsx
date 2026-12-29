@@ -26,15 +26,19 @@ export function EditorWorkspace({
   readOnly,
   frame,
   access,
+  embedded = false,
   children,
 }: {
-  file: { id: string; name: string; kind: DocKind } | null;
+  /** accountId: set when the document lives in another account (shared with the user). */
+  file: { id: string; name: string; kind: DocKind; accountId?: string | null } | null;
   folderId: string | null;
   back: { href: string; label: string };
   readOnly: boolean;
   frame?: Frame;
   /** Viewer's rights and share count; null/undefined hides the Share controls. */
   access?: DocAccess | null;
+  /** Only the editor (no top bar), e.g. on a meeting's stage. */
+  embedded?: boolean;
   children?: React.ReactNode;
 }) {
   const t = useTranslations("docs");
@@ -119,13 +123,13 @@ export function EditorWorkspace({
           if (typeof v.NewName === "string" && v.NewName) setName(v.NewName);
           break;
         case "UI_Close":
-          router.push(back.href);
+          if (!embedded) router.push(back.href);
           break;
       }
     }
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [frame, back.href, router, post]);
+  }, [frame, back.href, router, post, embedded]);
 
   /** Asks Collabora to save now; resolves when it confirms (or after a timeout). */
   const saveNow = useCallback(() => {
@@ -145,7 +149,7 @@ export function EditorWorkspace({
   useEffect(() => {
     if (!editable || !file || !frame) return;
     const lang = new URL(frame.action).searchParams.get("lang") ?? document.documentElement.lang ?? "en";
-    const source = new EventSource(`/api/docs/live?${new URLSearchParams({ file: file.id, lang })}`);
+    const source = new EventSource(`/api/docs/live?${new URLSearchParams({ file: file.id, lang, ...(file.accountId ? { account: file.accountId } : {}) })}`);
     let idle: ReturnType<typeof setTimeout> | undefined;
     const answer = (id: string, result: { ok: boolean; result?: string; error?: string }) =>
       void fetch("/api/docs/live", {
@@ -183,7 +187,7 @@ export function EditorWorkspace({
       clearTimeout(idle);
       source.close();
     };
-  }, [editable, file?.id, frame?.action, post, saveNow]);
+  }, [editable, file?.id, file?.accountId, frame?.action, post, saveNow]);
 
   const download = async (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (!file || status !== "modified") return; // stored copy is current: plain link
@@ -219,7 +223,13 @@ export function EditorWorkspace({
 
   return (
     <main className="sheet relative flex min-w-0 flex-1 flex-col overflow-hidden">
-      <div className="flex h-12 shrink-0 items-center gap-1.5 border-b border-line px-2">
+      {embedded && agentEditing && (
+        <span role="status" className="absolute top-2 right-2 z-20 inline-flex items-center gap-1.5 rounded-full bg-primary px-2.5 py-1 text-[12px] text-primary-ink shadow">
+          <Sparkles size={13} aria-hidden />
+          {t("agentEditing")}
+        </span>
+      )}
+      <div className={`flex h-12 shrink-0 items-center gap-1.5 border-b border-line px-2 ${embedded ? "hidden" : ""}`}>
         <Link
           href={back.href}
           className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13.5px] text-ink-soft transition-colors hover:bg-hover hover:text-ink"

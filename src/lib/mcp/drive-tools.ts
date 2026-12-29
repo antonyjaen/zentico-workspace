@@ -1006,7 +1006,11 @@ export const DRIVE_TOOLS: Tool[] = [
       "Lists the office documents (Writer, Calc, Impress) you have open in Docs right now. docs_live_edit changes those live, in front of everyone editing them. editorLanguage is the editor's UI language: Calc formulas must use it (e.g. =SUMA(B2:B3) for es).",
     inputSchema: { type: "object", properties: {} },
     async run(_args, ctx) {
-      const documents = openDocuments(ctx.session.email).map((d) => ({ ...d, kind: kindName(d.kind), url: `${appUrl()}/docs/edit/${encodeURIComponent(d.fileId)}` }));
+      const documents = openDocuments(ctx.session.email).map((d) => ({
+        ...d,
+        kind: kindName(d.kind),
+        url: `${appUrl()}/docs/edit/${encodeURIComponent(d.fileId)}${d.accountId ? `?account=${encodeURIComponent(d.accountId)}` : ""}`,
+      }));
       return documents.length
         ? { documents }
         : { documents, hint: "No office document is open. Ask the user to open it in Docs (docs_list / docs_create give its link)." };
@@ -1020,20 +1024,23 @@ export const DRIVE_TOOLS: Tool[] = [
       type: "object",
       properties: {
         fileId: S("Document id (from docs_live_list, docs_list or drive_search)."),
+        accountId: S("Account of a document shared with you (as given by docs_live_list / drive_list_shared_with_me); omit for your own."),
         maxChars: I("Return at most this many characters.", 100, 1_000_000, 100_000),
       },
       required: ["fileId"],
     },
     async run(args, ctx) {
-      const node = await nodeArg(args, "fileId", undefined, "file");
+      const { accountId, primary } = await accountArg(args);
+      const liveAccount = primary ? null : (accountId ?? null);
+      const node = await nodeArg(args, "fileId", accountId, "file");
       const maxChars = int(args, "maxChars", { min: 100, max: 1_000_000, def: 100_000 });
-      const open = editorFor(ctx.session.email, node.id);
+      const open = editorFor(ctx.session.email, node.id, liveAccount);
       let saved: boolean | undefined;
       if (open) {
-        const r = await sendToEditor(ctx.session.email, node.id, { type: "save" });
+        const r = await sendToEditor(ctx.session.email, node.id, { type: "save" }, liveAccount);
         saved = r.ok;
       }
-      const fresh = (await getNode(node.id)) ?? node;
+      const fresh = (await getNode(node.id, accountId)) ?? node;
       if (fresh.size > MAX_CONVERT_BYTES) throw new ToolError("This document is too large to read as text");
       const { bytes, truncated } = await readNodeBytes(fresh, MAX_CONVERT_BYTES);
       const out = await extractText(bytes, fresh.name, fresh.type, { maxChars, partial: truncated });
@@ -1061,6 +1068,7 @@ export const DRIVE_TOOLS: Tool[] = [
       type: "object",
       properties: {
         fileId: S("Document id (from docs_live_list)."),
+        accountId: S("Account of a document shared with you (from docs_live_list); omit for your own."),
         edits: { type: "array", description: "Edits to apply, in order (see the tool description).", items: { type: "object" } },
       },
       required: ["fileId", "edits"],
@@ -1070,12 +1078,13 @@ export const DRIVE_TOOLS: Tool[] = [
     // so meeting / dashboard commands don't stop for a confirmation on every edit.
     selfService: true,
     async run(args, ctx) {
-      const node = await nodeArg(args, "fileId", undefined, "file");
-      const open = editorFor(ctx.session.email, node.id);
+      const { accountId, primary } = await accountArg(args);
+      const liveAccount = primary ? null : (accountId ?? null);
+      const node = await nodeArg(args, "fileId", accountId, "file");
+      const open = editorFor(ctx.session.email, node.id, liveAccount);
       if (!open) {
-        throw new ToolError(
-          `"${node.name}" is not open in Docs. Ask the user to open ${appUrl()}/docs/edit/${encodeURIComponent(node.id)} and try again.`,
-        );
+        const href = `${appUrl()}/docs/edit/${encodeURIComponent(node.id)}${liveAccount ? `?account=${encodeURIComponent(liveAccount)}` : ""}`;
+        throw new ToolError(`"${node.name}" is not open in Docs (or on the meeting stage). Ask the user to open ${href} and try again.`);
       }
       let steps;
       try {
@@ -1084,7 +1093,7 @@ export const DRIVE_TOOLS: Tool[] = [
         if (e instanceof LiveEditError) throw new ToolError(e.message);
         throw e;
       }
-      const r = await sendToEditor(ctx.session.email, node.id, { type: "uno", steps });
+      const r = await sendToEditor(ctx.session.email, node.id, { type: "uno", steps }, liveAccount);
       if (!r.ok) throw new ToolError(r.error === "not_open" ? `"${node.name}" was closed in Docs` : r.error);
       return { id: node.id, name: node.name, applied: (args.edits as unknown[]).length, commands: steps.length, editorLanguage: open.lang };
     },

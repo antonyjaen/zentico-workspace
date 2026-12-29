@@ -21,6 +21,8 @@ type Client = {
   id: string;
   email: string;
   fileId: string;
+  /** The file's account when it isn't the user's own (a document shared with them), else null. */
+  accountId: string | null;
   name: string;
   kind: LiveKind;
   lang: string;
@@ -46,27 +48,45 @@ export function registerEditor(c: Omit<Client, "id" | "since">): () => void {
 
 /** Documents the user has open right now (one entry per file, newest tab first). */
 export function openDocuments(email: string) {
-  const out = new Map<string, { fileId: string; name: string; kind: LiveKind; editorLanguage: string; tabs: number; openSince: string }>();
+  const out = new Map<string, { fileId: string; accountId?: string; name: string; kind: LiveKind; editorLanguage: string; tabs: number; openSince: string }>();
   for (const c of [...clients.values()].sort((a, b) => b.since - a.since)) {
     if (c.email !== key(email)) continue;
-    const seen = out.get(c.fileId);
+    const k = `${c.accountId ?? ""}/${c.fileId}`;
+    const seen = out.get(k);
     if (seen) seen.tabs++;
-    else out.set(c.fileId, { fileId: c.fileId, name: c.name, kind: c.kind, editorLanguage: c.lang, tabs: 1, openSince: new Date(c.since).toISOString() });
+    else
+      out.set(k, {
+        fileId: c.fileId,
+        ...(c.accountId ? { accountId: c.accountId } : {}),
+        name: c.name,
+        kind: c.kind,
+        editorLanguage: c.lang,
+        tabs: 1,
+        openSince: new Date(c.since).toISOString(),
+      });
   }
   return [...out.values()];
 }
 
-/** The most recently opened tab of this file for this user, or null. */
-export function editorFor(email: string, fileId: string): Pick<Client, "kind" | "lang" | "name"> | null {
+const matches = (c: Client, email: string, fileId: string, accountId: string | null) =>
+  c.email === key(email) && c.fileId === fileId && c.accountId === accountId;
+
+/** The newest tab of this file (in `accountId`, null = the user's own drive) for this user. */
+function newest(email: string, fileId: string, accountId: string | null): Client | null {
   let best: Client | null = null;
-  for (const c of clients.values()) if (c.email === key(email) && c.fileId === fileId && (!best || c.since > best.since)) best = c;
+  for (const c of clients.values()) if (matches(c, email, fileId, accountId) && (!best || c.since > best.since)) best = c;
+  return best;
+}
+
+/** The most recently opened tab of this file for this user, or null. */
+export function editorFor(email: string, fileId: string, accountId: string | null = null): Pick<Client, "kind" | "lang" | "name"> | null {
+  const best = newest(email, fileId, accountId);
   return best && { kind: best.kind, lang: best.lang, name: best.name };
 }
 
 /** Sends a request to the user's newest tab of the file and waits for its answer. */
-export function sendToEditor(email: string, fileId: string, req: LiveRequest, timeoutMs = 20_000): Promise<LiveResult> {
-  let target: Client | null = null;
-  for (const c of clients.values()) if (c.email === key(email) && c.fileId === fileId && (!target || c.since > target.since)) target = c;
+export function sendToEditor(email: string, fileId: string, req: LiveRequest, accountId: string | null = null, timeoutMs = 20_000): Promise<LiveResult> {
+  const target = newest(email, fileId, accountId);
   if (!target) return Promise.resolve({ ok: false, error: "not_open" });
   const id = randomUUID();
   return new Promise<LiveResult>((resolve) => {

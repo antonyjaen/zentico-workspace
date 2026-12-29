@@ -216,7 +216,11 @@ export function cleanCardData(kind: StageKind, data: unknown): Record<string, un
   const o = (data && typeof data === "object" ? data : {}) as Record<string, unknown>;
   let out: Record<string, unknown>;
   if (kind === "board") out = {};
-  else if (kind === "notes") out = { markdown: cleanText(o.markdown, 60_000) };
+  else if (kind === "doc") {
+    const id = (v: unknown) => (typeof v === "string" && ID.test(v) ? v : "");
+    out = { fileId: id(o.fileId), accountId: id(o.accountId), name: cleanText(o.name, 200).trim(), owner: cleanText(o.owner, 254).trim().toLowerCase() };
+    if (!out.fileId || !out.accountId) throw new StageError("invalid", "A document card needs the file and its account");
+  } else if (kind === "notes") out = { markdown: cleanText(o.markdown, 60_000) };
   else if (kind === "table") {
     const columns = (Array.isArray(o.columns) ? o.columns : []).slice(0, L.tableCols).map((c) => cleanText(c, 80));
     const width = Math.max(columns.length, 1);
@@ -1018,6 +1022,7 @@ export function cardMarkdown(item: StageItem): string {
   const d = item.data;
   const head = `## ${item.title || item.kind[0].toUpperCase() + item.kind.slice(1)}`;
   if (item.kind === "notes") return `${head}\n\n${String(d.markdown ?? "").trim()}`;
+  if (item.kind === "doc") return `${head}\n\nDocument: ${String(d.name ?? "")} (shared by ${String(d.owner ?? "")})`;
   if (item.kind === "table") {
     const cols = (d.columns as string[] | undefined) ?? [];
     const rows = (d.rows as string[][] | undefined) ?? [];

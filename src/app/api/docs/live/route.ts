@@ -5,7 +5,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSession } from "@/lib/auth";
 import { registerEditor, settleRequest, type LiveRequest } from "@/lib/docs/live";
-import { getNode } from "@/lib/drive";
+import { getNode, ID, resolveAccount } from "@/lib/drive";
 import { jsonError } from "@/lib/meetings/http";
 import { isSameOrigin } from "@/lib/oidc";
 import { docKind } from "@/lib/wopi";
@@ -21,8 +21,16 @@ export async function GET(req: NextRequest) {
   if (!session) return jsonError("unauthorized", 401);
   const fileId = req.nextUrl.searchParams.get("file") ?? "";
   const langParam = req.nextUrl.searchParams.get("lang") ?? "";
+  const accountParam = req.nextUrl.searchParams.get("account");
+  // A document shared with the user lives in the sharer's account; null = the user's own drive.
+  let accountId: string | null = null;
+  if (accountParam) {
+    const acc = ID.test(accountParam) ? await resolveAccount(accountParam).catch(() => null) : null;
+    if (!acc) return jsonError("not_found", 404);
+    if (!acc.isPrimary) accountId = acc.id;
+  }
   // The node is read as the user: an id they can't open never gets a channel.
-  const node = await getNode(fileId).catch(() => null);
+  const node = await getNode(fileId, accountId).catch(() => null);
   const kind = node && !node.isFolder ? docKind(node.name) : null;
   if (!node || !kind) return jsonError("not_found", 404);
   const lang = LANG.test(langParam) ? langParam : "en";
@@ -43,6 +51,7 @@ export async function GET(req: NextRequest) {
       const unregister = registerEditor({
         email: session.email,
         fileId: node.id,
+        accountId,
         name: node.name,
         kind,
         lang,

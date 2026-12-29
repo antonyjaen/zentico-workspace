@@ -281,6 +281,8 @@
     "stageKind_actions": "Tareas",
     "stageKind_agenda": "Agenda",
     "stageKind_checklist": "Lista",
+    "stageKind_doc": "Documento",
+    "stageDocBy": "Compartido por {owner}. Si dice que no tienes acceso, pídele que te comparta el archivo.",
     "stageKind_table": "Tabla",
     "stageAdd": "Añadir al escenario",
     "stageSave": "Guardar en Drive",

@@ -5,7 +5,9 @@
 // is logged as the agent's and anyone can undo them. Saving to Drive is a normal confirmed write.
 import { ROOM_PATTERN } from "@/app/(apps)/meet/shared";
 import { STAGE_LIMITS, type ListEntry, type StageItem, type StageOp } from "@/app/(apps)/meet/stage-types";
+import { getNode, ID as DRIVE_ID, resolveAccount } from "../drive";
 import { listParticipants } from "../livekit-api";
+import { docKind } from "../wopi";
 import {
   AGENT_RATE,
   applyOps,
@@ -461,6 +463,58 @@ export const MEETING_STAGE_TOOLS: Tool[] = [
       const card = cardArg(room, args);
       await guard(() => applyOps(room, actor, [{ op: "item.remove", id: card.id }]));
       return { room, removed: card.id };
+    },
+  },
+  {
+    name: "meeting_stage_show_document",
+    description:
+      "Puts an office document (Writer, Calc, Impress) on the call's stage: it opens in Collabora for everyone in the call, each person with their own access, and your live edits (docs_live_edit with the same fileId/accountId) appear for all of them as you type. People who can't open the file see a note; share it with them through drive_share (editor to co-edit, viewer to watch). Returns the card id and who is in the call.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        room: ROOM_PROP,
+        fileId: S("Document id (from docs_list, docs_live_list or drive_search)."),
+        accountId: S("Account of a document shared with you; omit for your own Drive."),
+        title: S("Card title (default: the file name).", { maxLength: 120 }),
+        focus: B("Bring it to the front for everyone.", true),
+      },
+      required: ["fileId"],
+    },
+    write: true,
+    // Like the other stage changes: stays inside the call, visible to everyone, removable by anyone.
+    // Giving people access to the file is a separate, confirmed drive_share.
+    selfService: true,
+    async run(args, ctx) {
+      const { room, actor } = await writable(args, ctx);
+      const fileId = str(args, "fileId", { required: true, max: 255 });
+      if (!DRIVE_ID.test(fileId)) throw new ToolError('"fileId" is not a file id');
+      const accountArg = str(args, "accountId", { max: 255 });
+      const account = await resolveAccount(accountArg ?? null).catch(() => null);
+      if (!account) throw new ToolError("Unknown account");
+      const node = await getNode(fileId, account.id);
+      if (!node || node.isFolder) throw new ToolError("Document not found");
+      if (!docKind(node.name)) throw new ToolError(`"${node.name}" is not an office document (Writer, Calc or Impress)`);
+      const out = await guard(() =>
+        applyOps(room, actor, [
+          {
+            op: "item.add",
+            item: {
+              kind: "doc",
+              title: str(args, "title", { max: 120 }) ?? node.name,
+              data: { fileId: node.id, accountId: account.id, name: node.name, owner: ctx.session.email },
+            },
+          },
+        ]),
+      );
+      if (bool(args, "focus", true)) await guard(() => applyOps(room, actor, [{ op: "focus", id: out.ids[0] }]));
+      const people = [...(await participantsOf(room))].filter((e) => e !== ctx.session.email.toLowerCase());
+      return {
+        room,
+        cardId: out.ids[0],
+        document: { fileId: node.id, ...(account.isPrimary ? {} : { accountId: account.id }), name: node.name },
+        othersInTheCall: people,
+        next: "Edit it live with docs_live_edit (it is open in your stage view). If someone can't open it, share it with drive_share.",
+      };
     },
   },
   {
