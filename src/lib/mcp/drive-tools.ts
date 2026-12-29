@@ -1197,6 +1197,8 @@ export const DRIVE_TOOLS: Tool[] = [
       required: ["fileId", "elements"],
     },
     write: true,
+    // Drawing is visible as it happens (live on the Dashboard) and undoable, like the meeting stage.
+    selfService: true,
     async run(args, ctx) {
       const { node, scene, accountId, primary } = await loadWhiteboard(args);
       if (!node.rights.mayModifyContent) throw new ToolError(`You can't edit "${node.name}"`);
@@ -1229,6 +1231,8 @@ export const DRIVE_TOOLS: Tool[] = [
       required: ["fileId", "changes"],
     },
     write: true,
+    // Drawing is visible as it happens (live on the Dashboard) and undoable, like the meeting stage.
+    selfService: true,
     async run(args, ctx) {
       const { node, scene, accountId, primary } = await loadWhiteboard(args);
       if (!node.rights.mayModifyContent) throw new ToolError(`You can't edit "${node.name}"`);
