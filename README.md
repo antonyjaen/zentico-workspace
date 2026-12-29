@@ -119,7 +119,7 @@ Everything runs on one server with Docker Compose ([`deploy/compose.yaml`](deplo
 Solid boxes are required; dashed boxes are optional.
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph clients["Clients"]
     browser["Browser · desktop app · mobile app"]
     native["Native mail / calendar apps"]
