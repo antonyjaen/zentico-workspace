@@ -40,6 +40,9 @@ export type StudioApi = {
 
 export const StudioContext = createContext<StudioApi | null>(null);
 
+/** Window event (detail: fileId) fired when the server says a Drive file shown on the Dashboard changed. */
+export const DASH_FILE_EVENT = "zw:dash-file";
+
 export function useStudio(): StudioApi {
   const ctx = useContext(StudioContext);
   if (!ctx) throw new Error("useStudio outside a Studio");

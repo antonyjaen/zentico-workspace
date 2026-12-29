@@ -26,6 +26,7 @@ import {
 import { patchUi, syncUi, undoUi, UiServiceError, writeUiFiles } from "../ui/service";
 import { getUiState } from "../ui/store";
 import { ToolError, type Args } from "./args";
+import { createWhiteboard } from "./drive-tools";
 import { appUrl, B, I, S, type JsonSchema, type Tool, type ToolContext } from "./kit";
 
 type Raw = Record<string, unknown>;
@@ -126,7 +127,8 @@ export const DASHBOARD_TOOLS: Tool[] = [
   },
   {
     name: "dashboard_add_widget",
-    description: "Adds a component to the grid region of a page (default: the first page). Omit x/y for the first free spot and w/h for the default size. Applies live; undo with dashboard_undo.",
+    description:
+      "Adds a component to the grid region of a page (default: the first page). Omit x/y for the first free spot and w/h for the default size. Applies live; undo with dashboard_undo. type=whiteboard shows a Drive whiteboard live (config.fileId; without one a new empty whiteboard is created and returned).",
     write: true,
     selfService: true,
     inputSchema: {
@@ -154,9 +156,20 @@ export const DASHBOARD_TOOLS: Tool[] = [
       const h = Math.max(spec.size.minH, Math.min(40, Number(args.h ?? spec.size.h)));
       const spot = args.x != null && args.y != null ? { x: Number(args.x), y: Number(args.y) } : findSpot(grid.children.map((c) => ({ x: c.x ?? 0, y: c.y ?? 0, w: c.w ?? 1, h: c.h ?? 1 })), w, h);
       const id = newId();
-      const node: Raw = { type: "component", id, component: type, ...(args.title ? { title: String(args.title) } : {}), ...(args.config ? { props: args.config } : {}), x: spot.x, y: spot.y, w, h };
+      let props = args.config as Raw | undefined;
+      // A whiteboard without a file gets a new, empty one, ready to draw on with whiteboard_add_elements.
+      let board: Awaited<ReturnType<typeof createWhiteboard>> | null = null;
+      if (type === "whiteboard" && !(props && typeof props === "object" && typeof props.fileId === "string" && props.fileId)) {
+        board = await createWhiteboard(String(args.title ?? "") || "Whiteboard");
+        props = { ...(props && typeof props === "object" ? props : {}), fileId: board.id };
+      }
+      const node: Raw = { type: "component", id, component: type, ...(args.title ? { title: String(args.title) } : {}), ...(props ? { props } : {}), x: spot.x, y: spot.y, w, h };
       const view = await apply(ctx, sig, relayout(grid, [...rawChildren, node], [id]));
-      return { added: { id, type, ...spot, w, h }, version: view.sig };
+      return {
+        added: { id, type, ...spot, w, h },
+        ...(board ? { whiteboard: { ...board, hint: "Draw on it with whiteboard_add_elements (fileId above); the Dashboard shows each change live." } } : {}),
+        version: view.sig,
+      };
     },
   },
   {

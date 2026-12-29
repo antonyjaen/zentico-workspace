@@ -410,6 +410,7 @@ export const DATA_QUERIES = {
   "mail.thread": { args: "{ threadId: string }", description: "One mail conversation with its messages." },
   "drive.search": { args: "{ query: string, limit?: 1-50 }", description: "Drive files whose name contains the text." },
   "drive.read": { args: "{ fileId: string }", description: "Text of a Drive text file (max 200 KB)." },
+  "whiteboard.read": { args: "{ fileId: string }", description: "Elements of a Drive whiteboard (.excalidraw, max 2 MB), for live views." },
   "drive.resolve": { args: '{ path: string, kind?: "folder" | "file" }', description: "Id of a Drive file or folder by its path from the root." },
   "contacts.search": { args: "{ query: string, limit?: 1-50 }", description: "Contacts and directory people matching the text." },
   "dashboard.state": { args: "{}", description: "Pages of the user's Dashboard." },

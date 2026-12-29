@@ -144,7 +144,8 @@ function open(): Database {
 }
 
 /** ui: the user's UI state changed (new valid UI or new errors); reload: open dashboards should re-sync with Drive. */
-export type DashboardEvent = { type: "ui" } | { type: "reload" } | { type: "chat" };
+/** `file`: a Drive file shown on the Dashboard changed (e.g. a whiteboard the agent drew on). */
+export type DashboardEvent = { type: "ui" } | { type: "reload" } | { type: "chat" } | { type: "file"; fileId: string };
 
 const g = globalThis as typeof globalThis & {
   __zwDashDb?: Database;

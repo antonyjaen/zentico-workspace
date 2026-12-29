@@ -51,6 +51,9 @@ const MEET_LINK = /\/meet\/([a-z0-9-]{3,64})\b/;
 
 type ToolEvent = { id: string; title: string; start: string; end: string; allDay?: boolean; location?: string; description?: string; attendees?: string[]; myStatus?: string };
 
+/** Largest whiteboard the Dashboard widget loads (Drive's text tools allow up to 5 MB). */
+const WHITEBOARD_MAX_BYTES = 2 * 1024 * 1024;
+
 async function tool(session: Session, name: string, args: Raw): Promise<Raw> {
   const out = await runTool(name, args, { session, scope: "read", tokenName: "dashboard", tokenExpires: null, commandId: null });
   if (!out.ok) throw new DashError(out.error);
@@ -278,6 +281,26 @@ export async function runQuery(session: Session, name: DataQuery, rawArgs: unkno
         truncated: !!r.truncated,
         href: node ? driveItem({ ...node, folder: node.isFolder }).href : null,
       };
+    }
+    case "whiteboard.read": {
+      onlyKeys(args, ["fileId"]);
+      const fileId = strArg(args, "fileId", 255);
+      if (!fileId) throw new DashError('"fileId" is required');
+      const node = await getNode(fileId).catch(() => null);
+      if (!node || node.isFolder || nativeKind(node.name) !== "whiteboard") throw new DashError("Not a whiteboard (.excalidraw file)");
+      const r = await tool(session, "drive_read_text", { fileId, maxBytes: WHITEBOARD_MAX_BYTES });
+      if (r.truncated) throw new DashError("This whiteboard is too large to show here; open it in Docs");
+      let scene: { elements?: unknown };
+      try {
+        scene = JSON.parse(String(r.content ?? r.text ?? "") || "{}") as { elements?: unknown };
+      } catch {
+        throw new DashError("This whiteboard file is damaged");
+      }
+      // Images live in the scene's `files`, which aren't sent: the widget is a live view of the drawing.
+      const elements = (Array.isArray(scene.elements) ? scene.elements : []).filter(
+        (e): e is Raw => !!e && typeof e === "object" && typeof (e as Raw).id === "string" && (e as Raw).type !== "image",
+      );
+      return { id: node.id, name: node.name, modified: node.modified ?? null, elements, href: openHref(node.id, node.name) };
     }
     case "drive.resolve": {
       onlyKeys(args, ["path", "kind"]);

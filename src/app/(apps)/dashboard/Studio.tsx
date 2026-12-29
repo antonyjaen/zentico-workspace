@@ -54,7 +54,7 @@ import { AppDialog, BlockPicker, ConfirmDialog, PublishDialog, type AppSettings,
 import { Gallery } from "./Gallery";
 import { NodeView, toRaw } from "./LayoutView";
 import { isFinalTurn, type ChatState, type Config, type TurnView, type WidgetType } from "./model";
-import { StudioContext, type ConfirmRequest, type LiveEvent, type Selection, type StudioApi } from "./studio-context";
+import { DASH_FILE_EVENT, StudioContext, type ConfirmRequest, type LiveEvent, type Selection, type StudioApi } from "./studio-context";
 import { WidgetConfigSheet } from "./WidgetSheet";
 
 const CHAT_PREF = "zw-dashboard-chat";
@@ -266,6 +266,13 @@ export function Studio({ initialView, initialChat, mode, pageId: requestedPage, 
       } catch {}
     });
     es.addEventListener("reload", () => void sync(true));
+    // A file shown in a component changed (the agent drew on a whiteboard): the component refetches.
+    es.addEventListener("file", (e) => {
+      try {
+        const { fileId } = JSON.parse((e as MessageEvent).data) as { fileId?: unknown };
+        if (typeof fileId === "string") window.dispatchEvent(new CustomEvent(DASH_FILE_EVENT, { detail: fileId }));
+      } catch {}
+    });
     es.addEventListener("chat", (e) => {
       try {
         setChat(JSON.parse((e as MessageEvent).data) as ChatState);

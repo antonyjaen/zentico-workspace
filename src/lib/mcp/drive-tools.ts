@@ -45,7 +45,8 @@ import { A, appUrl, B, fold, I, page, personName, S, type JsonSchema, type Tool 
 import { markdownToHtml } from "./text";
 import { editorFor, openDocuments, sendToEditor } from "../docs/live";
 import { compileEdits, LiveEditError } from "../docs/live-ops";
-import { buildElements, num, SKELETON_SCHEMA, summarizeElements, type WbElement } from "../whiteboard/elements";
+import { buildElements, bump, num, patchElement, SKELETON_SCHEMA, summarizeElements, type WbElement } from "../whiteboard/elements";
+import { publish as publishDashboard } from "../dashboard/store";
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -390,6 +391,49 @@ async function loadWhiteboard(args: Args) {
   return { node, scene, accountId, primary };
 }
 
+/**
+ * Writes a whiteboard back (refusing if it changed since it was read) and tells the user's open
+ * Dashboards, whose whiteboard components then show the change live.
+ */
+async function saveWhiteboard(node: DriveNode, scene: Scene, accountId: string | undefined, email: string) {
+  const body = encodeText(JSON.stringify(scene), "excalidraw", MAX_WB_BYTES);
+  const latest = await getNode(node.id, accountId);
+  if (latest && (latest.blobId !== node.blobId || latest.modified !== node.modified)) {
+    throw new ToolError("The whiteboard changed while editing. Try again.");
+  }
+  const next = await replaceContent(node.id, body, NATIVE.whiteboard.mediaType, accountId);
+  publishDashboard(email, { type: "file", fileId: node.id });
+  return next;
+}
+
+/** Creates an empty whiteboard in My Drive's root (dashboard_add_widget type=whiteboard without a file). */
+export async function createWhiteboard(title: string): Promise<{ id: string; name: string; url: string }> {
+  const { node } = await storeFile({
+    name: `${cleanTitle(title).replace(/\.excalidraw$/i, "")}.${NATIVE.whiteboard.ext}`,
+    folderId: null,
+    body: encode(NATIVE.whiteboard.blank),
+    type: NATIVE.whiteboard.mediaType,
+    overwrite: false,
+  });
+  return { id: node.id, name: node.name, url: `${appUrl()}${openHref(node.id, node.name)}` };
+}
+
+/** Shape/label/arrow changes for whiteboard_update_elements (same shape as meeting_whiteboard_update). */
+const WB_CHANGE_SCHEMA: JsonSchema = {
+  type: "object",
+  properties: {
+    id: { type: "string" },
+    text: { type: "string", description: "New text (a shape's label, or a text element)." },
+    x: { type: "number" },
+    y: { type: "number" },
+    w: { type: "number" },
+    h: { type: "number" },
+    stroke: { type: "string", description: "Stroke color, #rrggbb." },
+    fill: { type: "string", description: "Fill color, #rrggbb." },
+  },
+  required: ["id"],
+};
+
 /* -------------------------------------------------------------------- tools */
 
 const ACCOUNT_PROP = S("Shared space / account id (omit for My Drive).");
@@ -582,7 +626,7 @@ export const DRIVE_TOOLS: Tool[] = [
     },
     write: true,
     destructive: true,
-    async run(args) {
+    async run(args, ctx) {
       const { accountId, primary } = await accountArg(args);
       const node = await nodeArg(args, "fileId", accountId, "file");
       if (!isTextLike(node.name, node.type)) throw new ToolError(`"${node.name}" is not a text file`);
@@ -603,6 +647,7 @@ export const DRIVE_TOOLS: Tool[] = [
       }
       const type = MIME.test(node.type) && node.type !== "application/octet-stream" ? node.type : mimeFor(node.name);
       const next = await replaceContent(node.id, body, type, accountId);
+      if (nativeKind(node.name) === "whiteboard") publishDashboard(ctx.session.email, { type: "file", fileId: node.id });
       return { changed: true, changes, id: next.id, name: next.name, size: next.size, modified: next.modified ?? undefined, blobId: next.blobId ?? undefined, url: fileUrl(next, primary) };
     },
   },
@@ -1101,7 +1146,7 @@ export const DRIVE_TOOLS: Tool[] = [
   {
     name: "whiteboard_read",
     description:
-      "Summarizes an Excalidraw whiteboard: element counts, the drawing's bounds and each element (id, type, position, size, text or label, arrow endpoints). Returns modified for whiteboard_add_elements.",
+      "Summarizes an Excalidraw whiteboard: element counts, the drawing's bounds and each element (id, type, position, size, text or label, arrow endpoints). Returns modified for whiteboard_add_elements. To draw in front of the user, show the board on their Dashboard (dashboard_add_widget type=whiteboard): changes made with the whiteboard_* tools appear there live.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1140,7 +1185,7 @@ export const DRIVE_TOOLS: Tool[] = [
   {
     name: "whiteboard_add_elements",
     description:
-      'Adds simple elements to an Excalidraw whiteboard: rectangles/ellipses/diamonds (optional `label` text inside), free text, and arrows/lines. Arrows connect elements with from/to (an existing element id, or the `ref` of an element added in the same call), or use x,y + endX,endY. Elements without x/y are laid out in a row below the drawing.',
+      'Adds simple elements to an Excalidraw whiteboard: rectangles/ellipses/diamonds (optional `label` text inside), free text, and arrows/lines. Arrows connect elements with from/to (an existing element id, or the `ref` of an element added in the same call), or use x,y + endX,endY. Elements without x/y are laid out in a row below the drawing. A board shown on the user\'s Dashboard (whiteboard component) updates live; several small calls draw step by step.',
     inputSchema: {
       type: "object",
       properties: {
@@ -1152,7 +1197,7 @@ export const DRIVE_TOOLS: Tool[] = [
       required: ["fileId", "elements"],
     },
     write: true,
-    async run(args) {
+    async run(args, ctx) {
       const { node, scene, accountId, primary } = await loadWhiteboard(args);
       if (!node.rights.mayModifyContent) throw new ToolError(`You can't edit "${node.name}"`);
       checkVersion(node, args);
@@ -1160,19 +1205,96 @@ export const DRIVE_TOOLS: Tool[] = [
       const { added, refs } = buildElements(args.elements as unknown[], scene.elements);
 
       scene.elements = [...scene.elements, ...added];
-      const json = JSON.stringify(scene);
-      const body = encodeText(json, "excalidraw", MAX_WB_BYTES);
-      const latest = await getNode(node.id, accountId);
-      if (latest && (latest.blobId !== node.blobId || latest.modified !== node.modified)) {
-        throw new ToolError("The whiteboard changed while editing. Try again.");
-      }
-      const next = await replaceContent(node.id, body, NATIVE.whiteboard.mediaType, accountId);
+      const next = await saveWhiteboard(node, scene, accountId, ctx.session.email);
       return {
         added: added.filter((e) => !(e.type === "text" && e.containerId)).length,
         ids: Object.fromEntries([...refs].map(([ref, e]) => [ref, e.id])),
         modified: next.modified ?? undefined,
         url: fileUrl(next, primary),
       };
+    },
+  },
+  {
+    name: "whiteboard_update_elements",
+    description:
+      "Changes elements on an Excalidraw whiteboard: text (or a shape's label), position, size, colors. Ids come from whiteboard_read or whiteboard_add_elements. Updates live on the user's Dashboard when the board is shown there.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        fileId: S("Whiteboard (.excalidraw) file id."),
+        accountId: ACCOUNT_PROP,
+        changes: { type: "array", description: "Max 50.", items: WB_CHANGE_SCHEMA },
+        ...VERSION_PROPS,
+      },
+      required: ["fileId", "changes"],
+    },
+    write: true,
+    async run(args, ctx) {
+      const { node, scene, accountId, primary } = await loadWhiteboard(args);
+      if (!node.rights.mayModifyContent) throw new ToolError(`You can't edit "${node.name}"`);
+      checkVersion(node, args);
+      if (!Array.isArray(args.changes) || !args.changes.length || args.changes.length > 50) throw new ToolError('"changes" must be a list of 1–50 changes');
+      const byId = new Map(scene.elements.filter((e) => e && !e.isDeleted).map((e) => [e.id, e]));
+      let changed = 0;
+      for (const raw of args.changes as Args[]) {
+        const el = byId.get(String(raw?.id ?? ""));
+        if (!el) throw new ToolError(`No element "${String(raw?.id ?? "")}" on that whiteboard`);
+        // patchElement edits in place; a label it creates for an unlabelled shape is new.
+        for (const c of patchElement(el, raw as Parameters<typeof patchElement>[1], byId)) {
+          if (!scene.elements.includes(c)) {
+            scene.elements.push(c);
+            byId.set(c.id, c);
+          }
+          changed++;
+        }
+      }
+      const next = await saveWhiteboard(node, scene, accountId, ctx.session.email);
+      return { changed, modified: next.modified ?? undefined, url: fileUrl(next, primary) };
+    },
+  },
+  {
+    name: "whiteboard_remove_elements",
+    description:
+      "Removes elements from an Excalidraw whiteboard (with their labels and the arrows bound to them), or everything with all=true. Updates live on the user's Dashboard when the board is shown there.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        fileId: S("Whiteboard (.excalidraw) file id."),
+        accountId: ACCOUNT_PROP,
+        ids: { type: "array", items: { type: "string" }, description: "Element ids to remove." },
+        all: B("Clear the whole whiteboard."),
+        ...VERSION_PROPS,
+      },
+      required: ["fileId"],
+    },
+    write: true,
+    destructive: true,
+    async run(args, ctx) {
+      const { node, scene, accountId, primary } = await loadWhiteboard(args);
+      if (!node.rights.mayModifyContent) throw new ToolError(`You can't edit "${node.name}"`);
+      checkVersion(node, args);
+      const live = scene.elements.filter((e) => e && !e.isDeleted);
+      let ids: Set<string>;
+      if (bool(args, "all")) ids = new Set(live.map((e) => e.id));
+      else {
+        const asked = Array.isArray(args.ids) ? args.ids.filter((x): x is string => typeof x === "string") : [];
+        if (!asked.length) throw new ToolError('Pass "ids" or all=true');
+        const missing = asked.find((id) => !live.some((e) => e.id === id));
+        if (missing) throw new ToolError(`No element "${missing}" on that whiteboard`);
+        ids = new Set(asked);
+        // Labels inside removed shapes and arrows bound to them go too.
+        for (const e of live) {
+          const sb = (e.startBinding as { elementId?: string } | null)?.elementId;
+          const eb = (e.endBinding as { elementId?: string } | null)?.elementId;
+          if ((e.containerId && ids.has(String(e.containerId))) || (sb && ids.has(sb)) || (eb && ids.has(eb))) ids.add(e.id);
+        }
+      }
+      if (!ids.size) return { removed: 0 };
+      // Marked deleted (with a new version) rather than dropped, the way Excalidraw itself deletes,
+      // so open views and editors merge the removal instead of resurrecting the element.
+      for (const e of live) if (ids.has(e.id)) bump(Object.assign(e, { isDeleted: true }));
+      const next = await saveWhiteboard(node, scene, accountId, ctx.session.email);
+      return { removed: ids.size, modified: next.modified ?? undefined, url: fileUrl(next, primary) };
     },
   },
 ];

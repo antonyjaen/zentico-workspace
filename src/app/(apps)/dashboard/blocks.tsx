@@ -5,18 +5,30 @@
 // meeting, Claude panel) and the leaf renderer that maps a layout node to its component. Data
 // comes from /api/dashboard/query with the viewer's session; user-initiated writes (send a chat
 // message, archive a thread) go to /api/ui/action as the user, without a mod.
-import { Archive, ArrowUp, CalendarDays, ExternalLink, FileText, Folder, Loader2, MailOpen, Star, Video } from "lucide-react";
+import { Archive, ArrowUp, CalendarDays, ExternalLink, FileText, Folder, Loader2, MailOpen, PenTool, Star, Video } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { renderMarkdown } from "@/app/(apps)/docs/md/[fileId]/markdown";
+import { useAppTheme } from "@/app/(apps)/mail/[mailboxId]/t/[threadId]/MessageFrame";
 import type { UiNode } from "@/lib/ui/schema";
 import { ChatPanel } from "./ChatPanel";
 import { CustomWidget } from "./CustomWidget";
 import type { TurnView, Widget, WidgetType } from "./model";
 import { ModFrame } from "./ModFrame";
-import { useStudio } from "./studio-context";
+import { DASH_FILE_EVENT, useStudio } from "./studio-context";
 import { Empty, ROW, State, useQuery, useWhen, viewerTimeZone, WidgetBody } from "./widgets";
+
+// Excalidraw is large and browser-only: loaded when a whiteboard component is on screen.
+const BoardView = dynamic(() => import("./BoardView"), {
+  ssr: false,
+  loading: () => (
+    <div className="grid h-full place-items-center">
+      <Loader2 size={18} className="animate-spin text-ink-mute" aria-hidden />
+    </div>
+  ),
+});
 
 type Raw = Record<string, unknown>;
 type Leaf = Extract<UiNode, { type: "component" }>;
@@ -429,6 +441,74 @@ function DocMarkdown({ node, refreshKey }: { node: Leaf; refreshKey: number }) {
   );
 }
 
+/* -------------------------------------------------------------- whiteboard */
+
+type Board = { id: string; name: string; modified: string | null; elements: unknown[]; href: string };
+
+/**
+ * Live view of a Drive whiteboard. Refetches as soon as the server says the file changed (the
+ * agent drew on it: dashboard SSE `file` event) and on the regular widget refresh as a fallback
+ * for edits made elsewhere; BoardView merges each copy so nothing flashes.
+ */
+function WhiteboardBlock({ node, refreshKey }: { node: Leaf; refreshKey: number }) {
+  const t = useTranslations("dashboard.blocks");
+  const studio = useStudio();
+  const save = useSaveProps(node);
+  const locale = useLocale();
+  const theme = useAppTheme() ?? "light";
+  const fileId = typeof node.props.fileId === "string" && node.props.fileId ? node.props.fileId : null;
+  const { data, error, loading, reload } = useQuery<Board>(fileId ? "whiteboard.read" : null, { fileId }, refreshKey);
+  const [q, setQ] = useState(".excalidraw");
+  const search = useQuery<{ items: DriveItem[] }>(!fileId && q.trim().length > 1 ? "drive.search" : null, { query: q.trim(), limit: 20 }, 0);
+
+  useEffect(() => {
+    if (!fileId) return;
+    const onFile = (e: Event) => (e as CustomEvent<string>).detail === fileId && reload();
+    window.addEventListener(DASH_FILE_EVENT, onFile);
+    return () => window.removeEventListener(DASH_FILE_EVENT, onFile);
+  }, [fileId, reload]);
+
+  if (!fileId) {
+    return (
+      <Picker hint={t("pickBoard")}>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("searchDrive")} className="h-8 rounded-lg border border-line bg-[var(--ui-card,var(--color-sheet))] px-2.5 text-[13px] text-ink outline-none focus:border-line-strong" />
+        <ul>
+          {(search.data?.items ?? [])
+            .filter((f) => !f.folder && /\.excalidraw$/i.test(f.name))
+            .map((f) => (
+              <li key={f.id}>
+                <button type="button" onClick={() => void save({ fileId: f.id }).then((e) => e && studio.toast(e))} className={`${ROW} w-full items-center text-left text-[13px] text-ink`}>
+                  <PenTool size={14} aria-hidden className="text-ink-mute" />
+                  {f.name}
+                </button>
+              </li>
+            ))}
+        </ul>
+      </Picker>
+    );
+  }
+  return (
+    <State loading={loading} error={error} empty={!data} onRetry={reload}>
+      {data && (
+        <div className="relative h-full min-h-0 overflow-hidden rounded-lg">
+          {/* Keyed by file: switching boards starts a fresh canvas. */}
+          <BoardView key={data.id} elements={data.elements} theme={theme} langCode={locale.startsWith("es") ? "es-ES" : "en"} />
+          {!data.elements.some((e) => !(e as { isDeleted?: boolean }).isDeleted) && (
+            <p className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-[13px] text-ink-mute">{t("emptyBoard")}</p>
+          )}
+          <a
+            href={data.href}
+            className="absolute right-2 bottom-2 z-10 inline-flex items-center gap-1 rounded-md bg-[var(--ui-card,var(--color-sheet))] px-2 py-1 text-[12px] font-medium text-[var(--dash-accent)] shadow-sm hover:underline"
+          >
+            <ExternalLink size={12} aria-hidden />
+            {t("openBoard")}
+          </a>
+        </div>
+      )}
+    </State>
+  );
+}
+
 /* ------------------------------------------------------------ next meeting */
 
 type Up = { id: string; title: string; start: string; end: string; href: string; meetHref: string | null; attendees: number };
@@ -520,6 +600,8 @@ export function LeafBody({ node, refreshKey, title }: { node: UiNode; refreshKey
       return <DriveFolder node={node} refreshKey={refreshKey} />;
     case "doc.markdown":
       return <DocMarkdown node={node} refreshKey={refreshKey} />;
+    case "whiteboard":
+      return <WhiteboardBlock node={node} refreshKey={refreshKey} />;
     case "meetings.next":
       return <MeetingsNext node={node} refreshKey={refreshKey} />;
     case "claude":

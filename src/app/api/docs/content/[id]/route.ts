@@ -5,6 +5,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { MAX_NATIVE_BYTES, NATIVE, nativeKind } from "@/app/(apps)/docs/shared";
 import { getSession } from "@/lib/auth";
+import { publish } from "@/lib/dashboard/store";
 import { DriveError, getNode, replaceContent, validId } from "@/lib/drive";
 import { env } from "@/lib/env";
 
@@ -57,7 +58,8 @@ function isScene(v: unknown): boolean {
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await getSession())) return json({ error: "unauthorized" }, 401);
+  const session = await getSession();
+  if (!session) return json({ error: "unauthorized" }, 401);
   if (!sameOrigin(req)) return json({ error: "forbidden" }, 403);
 
   const { id } = await params;
@@ -97,6 +99,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
     const next = await replaceContent(id, buf, NATIVE[kind].mediaType);
+    // A whiteboard shown on the user's Dashboard follows edits made in the Docs editor too.
+    if (kind === "whiteboard") publish(session.email, { type: "file", fileId: id });
     return json({ ok: true, size: next.size, modified: next.modified });
   } catch (e) {
     if (e instanceof DriveError) {

@@ -312,6 +312,13 @@ export const COMPONENTS: Record<string, ComponentSpec> = {
     size: { w: 4, h: 8, minW: 3, minH: 3 },
     example: { path: "Notes/weekly.md" },
   },
+  whiteboard: {
+    description:
+      "Live view of a Drive whiteboard (.excalidraw): shapes drawn with whiteboard_add_elements / whiteboard_update_elements / whiteboard_remove_elements appear on the Dashboard as they are made; a link opens it in the Docs whiteboard editor. Without `fileId` it shows a picker of whiteboards.",
+    props: obj({ fileId: S("Whiteboard file id (from docs_create kind=whiteboard, docs_list or drive_search).") }),
+    size: { w: 6, h: 9, minW: 3, minH: 4 },
+    example: { fileId: "f_123" },
+  },
   "meetings.next": {
     description: "Next meeting card: title, time, countdown and a Join button when it has a Meet link.",
     props: obj({ days: I("Look this many days ahead.", 1, 14, 7) }),

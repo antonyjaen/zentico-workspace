@@ -1,6 +1,7 @@
 // Server-Sent Events for the signed-in user's open dashboards (and rail apps):
 //   event: ui      data: UiView     (on connect and after every change of the UI files or grants)
 //   event: reload  data: {}         (ui_reload: re-sync with Drive now)
+//   event: file    data: { fileId } (a Drive file shown on the Dashboard changed, e.g. a whiteboard)
 //   event: chat    data: ChatState  (on connect and whenever a turn, its progress, a pending
 //                                    confirmation or the bridge status changes)
 //   event: live    data: { category, kind, title, body, ref, at }  (new mail / chat / calendar
@@ -72,6 +73,7 @@ export async function GET(req: Request) {
       const unsubscribe = subscribe(session.email, (e) => {
         if (e.type === "ui") sendUi();
         else if (e.type === "reload") event("reload", {});
+        else if (e.type === "file") event("file", { fileId: e.fileId });
         else checkChat(true);
       });
       const unsubscribeLive = subscribeNotifications(session.email, (e) => {

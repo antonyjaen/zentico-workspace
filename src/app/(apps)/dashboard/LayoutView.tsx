@@ -3,7 +3,7 @@
 // Renders a Zentico UI layout tree: row / column splits with draggable dividers (new sizes are
 // written back to ui.json), tabs, scrolling stacks, 12-column grid regions (drag and resize in edit
 // mode) and leaf cards (built-in components and mods). On narrow screens splits stack vertically.
-import { BarChart3, CalendarDays, Clock, Code2, FileText, Folder, HardDrive, Link2, Mail, MailOpen, MessageSquare, MoreHorizontal, Pencil, RotateCw, Sparkles, StickyNote, Terminal, Trash2, Video, type LucideIcon } from "lucide-react";
+import { BarChart3, CalendarDays, Clock, Code2, FileText, Folder, HardDrive, Link2, Mail, MailOpen, MessageSquare, MoreHorizontal, Pencil, PenTool, RotateCw, Sparkles, StickyNote, Terminal, Trash2, Video, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { uiIcon } from "@/components/uiIcons";
@@ -29,6 +29,7 @@ const COMPONENT_ICONS: Record<string, LucideIcon> = {
   "calendar.week": CalendarDays,
   "drive.folder": Folder,
   "doc.markdown": FileText,
+  whiteboard: PenTool,
   "meetings.next": Video,
   claude: Sparkles,
 };
