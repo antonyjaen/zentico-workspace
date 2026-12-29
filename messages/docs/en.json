@@ -21,6 +21,7 @@
     "notConfiguredHint": "An administrator needs to connect a Collabora Online server (COLLABORA_URL) before documents can be edited here.",
     "unavailable": "Couldn't load your files",
     "unavailableHint": "File storage isn't reachable right now. Please try again in a moment.",
+    "agentEditing": "Assistant is editing",
     "back": "Back",
     "backToDocs": "Documents",
     "backToDrive": "Drive",

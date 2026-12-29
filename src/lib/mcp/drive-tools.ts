@@ -43,6 +43,8 @@ import { bool, id, idList, int, oneOf, str, strList, ToolError, type Args } from
 import { extOf, extractText, isTextLike, readCapped, toArrayBuffer } from "./convert";
 import { A, appUrl, B, fold, I, page, personName, S, type JsonSchema, type Tool } from "./kit";
 import { markdownToHtml } from "./text";
+import { editorFor, openDocuments, sendToEditor } from "../docs/live";
+import { compileEdits, LiveEditError } from "../docs/live-ops";
 import { buildElements, num, SKELETON_SCHEMA, summarizeElements, type WbElement } from "../whiteboard/elements";
 
 /* ------------------------------------------------------------------ helpers */
@@ -996,6 +998,95 @@ export const DRIVE_TOOLS: Tool[] = [
         content: str(args, "content", { max: MAX_TEXT_BYTES }) ?? "",
       });
       return { id: node.id, name: node.name, url: fileUrl(node) };
+    },
+  },
+  {
+    name: "docs_live_list",
+    description:
+      "Lists the office documents (Writer, Calc, Impress) you have open in Docs right now. docs_live_edit changes those live, in front of everyone editing them. editorLanguage is the editor's UI language: Calc formulas must use it (e.g. =SUMA(B2:B3) for es).",
+    inputSchema: { type: "object", properties: {} },
+    async run(_args, ctx) {
+      const documents = openDocuments(ctx.session.email).map((d) => ({ ...d, kind: kindName(d.kind), url: `${appUrl()}/docs/edit/${encodeURIComponent(d.fileId)}` }));
+      return documents.length
+        ? { documents }
+        : { documents, hint: "No office document is open. Ask the user to open it in Docs (docs_list / docs_create give its link)." };
+    },
+  },
+  {
+    name: "docs_live_read",
+    description:
+      "Reads an office document as text, including unsaved changes when it is open in Docs (it asks the open editor to save first). Documents and presentations come back as text, spreadsheets as CSV (first sheet).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        fileId: S("Document id (from docs_live_list, docs_list or drive_search)."),
+        maxChars: I("Return at most this many characters.", 100, 1_000_000, 100_000),
+      },
+      required: ["fileId"],
+    },
+    async run(args, ctx) {
+      const node = await nodeArg(args, "fileId", undefined, "file");
+      const maxChars = int(args, "maxChars", { min: 100, max: 1_000_000, def: 100_000 });
+      const open = editorFor(ctx.session.email, node.id);
+      let saved: boolean | undefined;
+      if (open) {
+        const r = await sendToEditor(ctx.session.email, node.id, { type: "save" });
+        saved = r.ok;
+      }
+      const fresh = (await getNode(node.id)) ?? node;
+      if (fresh.size > MAX_CONVERT_BYTES) throw new ToolError("This document is too large to read as text");
+      const { bytes, truncated } = await readNodeBytes(fresh, MAX_CONVERT_BYTES);
+      const out = await extractText(bytes, fresh.name, fresh.type, { maxChars, partial: truncated });
+      if (!out.ok) throw new ToolError(`Could not read it as text: ${out.reason}`);
+      return {
+        id: fresh.id,
+        name: fresh.name,
+        open: !!open,
+        savedBeforeReading: saved,
+        editorLanguage: open?.lang,
+        truncated: out.truncated || undefined,
+        content: out.text,
+      };
+    },
+  },
+  {
+    name: "docs_live_edit",
+    description:
+      "Edits an office document that is open in Docs, live: everyone in it sees the changes appear as if typed, and Ctrl+Z (or op undo) reverts them. The edits run in order in the user's own editor view (inserting at the cursor uses their cursor). " +
+      'Ops: {op:"insert", text, at?: "end"|"start"|"cursor" (default end), style?: "title"|"heading1"|"heading2"|"heading3"|"body"|"bullet"|"numbered"} (documents; each line of text becomes a paragraph, a bullet/numbered block is one list); ' +
+      '{op:"replace_all", find, replace} (documents, spreadsheets, presentations); {op:"format", find, bold?, italic?, style?} (documents; applies to every match); ' +
+      '{op:"set_cells", start?: "A1", rows?: [[...], ...], cells?: {"B2": 5}} (spreadsheets; values starting with = are formulas in the editor language, see docs_live_list); {op:"undo", times?}. ' +
+      "The document must be open in Docs by this user; read it first with docs_live_read.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        fileId: S("Document id (from docs_live_list)."),
+        edits: { type: "array", description: "Edits to apply, in order (see the tool description).", items: { type: "object" } },
+      },
+      required: ["fileId", "edits"],
+    },
+    write: true,
+    // Changes only a document the user has open in front of them, visibly and undoably (like typing),
+    // so meeting / dashboard commands don't stop for a confirmation on every edit.
+    selfService: true,
+    async run(args, ctx) {
+      const node = await nodeArg(args, "fileId", undefined, "file");
+      const open = editorFor(ctx.session.email, node.id);
+      if (!open) {
+        throw new ToolError(
+          `"${node.name}" is not open in Docs. Ask the user to open ${appUrl()}/docs/edit/${encodeURIComponent(node.id)} and try again.`,
+        );
+      }
+      let steps;
+      try {
+        steps = compileEdits(open.kind, args.edits);
+      } catch (e) {
+        if (e instanceof LiveEditError) throw new ToolError(e.message);
+        throw e;
+      }
+      const r = await sendToEditor(ctx.session.email, node.id, { type: "uno", steps });
+      if (!r.ok) throw new ToolError(r.error === "not_open" ? `"${node.name}" was closed in Docs` : r.error);
+      return { id: node.id, name: node.name, applied: (args.edits as unknown[]).length, commands: steps.length, editorLanguage: open.lang };
     },
   },
   {

@@ -3,7 +3,7 @@
 // Editor page shell: slim top bar (back, inline rename, save status, download, open in Drive)
 // over the standard Collabora integration: POST the WOPI access token into a named iframe,
 // then talk to the editor over postMessage (ready handshake, load/modified/save status, close).
-import { ArrowLeft, Check, CircleAlert, CloudUpload, Download, FolderOpen, Loader2, X } from "lucide-react";
+import { ArrowLeft, Check, CircleAlert, CloudUpload, Download, FolderOpen, Loader2, Sparkles, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -106,7 +106,8 @@ export function EditorWorkspace({
           if (v.Modified === false) settle(true);
           break;
         case "Action_Save_Resp":
-          if (v.success === false) {
+          // "unmodified": nothing to save (an autosave already stored it), which is a success.
+          if (v.success === false && v.result !== "unmodified") {
             setStatus("error");
             settle(false);
           } else {
@@ -136,6 +137,53 @@ export function EditorWorkspace({
       post("Action_Save", { DontTerminateEdit: true, DontSaveIfUnmodified: true, Notify: true });
     });
   }, [frame, post]);
+
+  // Live editing by the user's own agent (docs_live_* MCP tools, src/lib/docs/live.ts): steps
+  // arrive over SSE and run in Collabora as if typed, so every co-editor sees them.
+  const [agentEditing, setAgentEditing] = useState(false);
+  const editable = !!frame && !!file && !readOnly && status !== null && status !== "loading" && status !== "error";
+  useEffect(() => {
+    if (!editable || !file || !frame) return;
+    const lang = new URL(frame.action).searchParams.get("lang") ?? document.documentElement.lang ?? "en";
+    const source = new EventSource(`/api/docs/live?${new URLSearchParams({ file: file.id, lang })}`);
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const answer = (id: string, result: { ok: boolean; result?: string; error?: string }) =>
+      void fetch("/api/docs/live", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, ...result }),
+      }).catch(() => undefined);
+    source.addEventListener("step", (e) => {
+      let step: { id?: unknown; type?: unknown; steps?: unknown };
+      try {
+        step = JSON.parse((e as MessageEvent<string>).data);
+      } catch {
+        return;
+      }
+      if (typeof step.id !== "string") return;
+      const id = step.id;
+      setAgentEditing(true);
+      clearTimeout(idle);
+      idle = setTimeout(() => setAgentEditing(false), 4000);
+      if (step.type === "save") {
+        void saveNow().then((ok) => answer(id, ok ? { ok: true } : { ok: false, error: "Collabora could not save the document" }));
+        return;
+      }
+      if (step.type !== "uno" || !Array.isArray(step.steps)) return answer(id, { ok: false, error: "Unknown step" });
+      let sent = 0;
+      for (const s of step.steps as { command?: unknown; args?: unknown }[]) {
+        if (typeof s?.command !== "string" || !/^\.uno:[A-Za-z]+$/.test(s.command)) continue;
+        post("Send_UNO_Command", { Command: s.command, Args: s.args && typeof s.args === "object" ? s.args : {} });
+        sent++;
+      }
+      // Collabora doesn't acknowledge commands; give it a moment to apply them before answering.
+      setTimeout(() => answer(id, { ok: true, result: `${sent} command(s) applied` }), 400);
+    });
+    return () => {
+      clearTimeout(idle);
+      source.close();
+    };
+  }, [editable, file?.id, frame?.action, post, saveNow]);
 
   const download = async (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (!file || status !== "modified") return; // stored copy is current: plain link
@@ -195,6 +243,12 @@ export function EditorWorkspace({
             {readOnly && <ReadOnlyBadge share={share} />}
             <AccessChip share={share} />
             {status && <SaveStatus status={status} readOnly={readOnly} onSave={() => void saveNow()} />}
+            {agentEditing && (
+              <span role="status" className="ml-1 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary-soft px-2 py-0.5 text-[12px] text-ink">
+                <Sparkles size={13} aria-hidden />
+                <span className="hidden sm:inline">{t("agentEditing")}</span>
+              </span>
+            )}
             <span className="flex-1" />
             <Link
               href={folderHref(folderId)}

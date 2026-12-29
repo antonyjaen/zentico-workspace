@@ -21,6 +21,7 @@
     "notConfiguredHint": "Un administrador debe conectar un servidor de Collabora Online (COLLABORA_URL) para poder editar documentos aquí.",
     "unavailable": "No se pudieron cargar tus archivos",
     "unavailableHint": "El almacenamiento de archivos no responde ahora mismo. Inténtalo de nuevo en un momento.",
+    "agentEditing": "El asistente está editando",
     "back": "Volver",
     "backToDocs": "Documentos",
     "backToDrive": "Drive",
