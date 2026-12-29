@@ -2,7 +2,7 @@
 // built-in assistant use: JSX rendering, layers, auto layout, components, variables, export…) on a
 // design in Drive, headless, through the internal engine (lib/design.ts). Each change is saved to
 // the file and every open editor of it (Docs, the meeting stage) reloads, so people watch it build.
-import { DESIGN_MEDIA_TYPE, designChanged, designKey, EngineError, engineTools, isDesignName, MAX_DESIGN_BYTES, runEngineTool } from "../design";
+import { DESIGN_MEDIA_TYPE, designChanged, designKey, EngineError, engineTool, engineTools, isDesignName, MAX_DESIGN_BYTES, runEngineTool } from "../design";
 import { fetchBlob, getNode, ID, replaceContent, resolveAccount, type DriveNode } from "../drive";
 import { str, ToolError, type Args } from "./args";
 import { storeFile } from "./drive-tools";
@@ -68,7 +68,7 @@ export const DESIGN_TOOLS: Tool[] = [
       return {
         tools: tools
           .filter((t) => !q || `${t.name} ${t.description ?? ""}`.toLowerCase().includes(q))
-          .map((t) => ({ name: t.name, description: (t.description ?? "").split("\n")[0].slice(0, 200) })),
+          .map((t) => ({ name: t.name, changes: t.effect === "write", description: (t.description ?? "").split("\n")[0].slice(0, 200) })),
       };
     },
   },
@@ -78,9 +78,8 @@ export const DESIGN_TOOLS: Tool[] = [
     inputSchema: { type: "object", properties: { tool: S("Tool name from design_tools.") }, required: ["tool"] },
     async run(args) {
       const name = toolName(args);
-      const tool = (await guard(engineTools)).find((t) => t.name === name);
-      if (!tool) throw new ToolError(`No design tool "${name}" (see design_tools)`);
-      return tool;
+      if (!(await guard(engineTools)).some((t) => t.name === name)) throw new ToolError(`No design tool "${name}" (see design_tools)`);
+      return guard(() => engineTool(name));
     },
   },
   {
@@ -104,8 +103,12 @@ export const DESIGN_TOOLS: Tool[] = [
       const { node, accountId, primary } = await designArg(args);
       const tool = toolName(args);
       const input = toolArgs(args);
+      const known = (await guard(engineTools)).find((t) => t.name === tool);
+      if (!known) throw new ToolError(`No design tool "${tool}" (see design_tools)`);
       const before = await bytesOf(node);
-      const { result, file } = await guard(() => runEngineTool(tool, input, before));
+      if (!before.byteLength) throw new ToolError("This design file is empty; recreate it with design_create");
+      // Reading tools leave the file alone; only the changing ones write it back.
+      const { result, file } = await guard(() => runEngineTool(tool, input, before, known.effect === "write"));
       let saved = false;
       if (file && file.byteLength && !Buffer.from(file).equals(Buffer.from(before))) {
         if (!node.rights.mayModifyContent) throw new ToolError(`You can't change "${node.name}"`);
@@ -141,8 +144,8 @@ export const DESIGN_TOOLS: Tool[] = [
       const folderId = str(args, "folderId", { max: 255 }) ?? null;
       if (folderId && !ID.test(folderId)) throw new ToolError("Invalid folder id");
       const tool = args.tool == null ? null : toolName(args);
-      // The engine starts a new document when it gets no file; a first tool fills it.
-      const { result, file } = await guard(() => runEngineTool(tool ?? "get_document_info", tool ? toolArgs(args) : {}, new Uint8Array(0)));
+      // The engine starts from a new, empty document (one page) when it gets no file.
+      const { result, file } = await guard(() => runEngineTool(tool ?? "get_document_info", tool ? toolArgs(args) : {}, new Uint8Array(0), true));
       if (!file || !file.byteLength) throw new ToolError("The design engine returned no document");
       const { node } = await storeFile({
         name: `${title}.fig`,

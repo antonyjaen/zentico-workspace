@@ -40,7 +40,7 @@ async function engine(path: string, init: RequestInit = {}): Promise<Record<stri
   return body;
 }
 
-export type EngineTool = { name: string; description?: string; inputSchema?: unknown };
+export type EngineTool = { name: string; effect: "read" | "write"; description?: string };
 
 let toolCache: { at: number; tools: EngineTool[] } | null = null;
 
@@ -53,11 +53,16 @@ export async function engineTools(): Promise<EngineTool[]> {
     .filter((t) => typeof t?.name === "string")
     .map((t) => ({
       name: String(t.name),
+      effect: t.effect === "read" ? ("read" as const) : ("write" as const),
       description: typeof t.description === "string" ? t.description : undefined,
-      inputSchema: t.inputSchema ?? t.input_schema ?? t.parameters ?? t.args,
     }));
   toolCache = { at: Date.now(), tools };
   return tools;
+}
+
+/** One tool with its input schema (`tool describe`). */
+export async function engineTool(name: string): Promise<Record<string, unknown>> {
+  return engine(`/tools/${encodeURIComponent(name)}`);
 }
 
 /** Runs one OpenPencil tool on a design (empty bytes = a new document); returns the result and the changed file. */
@@ -65,8 +70,9 @@ export async function runEngineTool(
   tool: string,
   args: Record<string, unknown>,
   file: Uint8Array,
+  write = true,
 ): Promise<{ result: unknown; file: Uint8Array | null }> {
-  const body = await engine(`/call?tool=${encodeURIComponent(tool)}&write=1`, {
+  const body = await engine(`/call?tool=${encodeURIComponent(tool)}${write ? "&write=1" : ""}`, {
     method: "POST",
     headers: { "content-type": "application/octet-stream", "x-tool-args": JSON.stringify(args) },
     body: file.byteLength ? Buffer.from(file) : undefined,

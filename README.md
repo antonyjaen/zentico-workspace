@@ -136,6 +136,8 @@ flowchart TB
     egress["LiveKit<br/>Egress<br/>recording"]
     collabora["Collabora<br/>office docs<br/>office.DOMAIN"]
     whisper["Whisper<br/>transcripts"]
+    openpencil["OpenPencil<br/>designs<br/>design.DOMAIN"]
+    engine["OpenPencil<br/>engine"]
   end
 
   subgraph external["Outside services"]
@@ -153,6 +155,7 @@ flowchart TB
   caddy --> stalwart
   caddy --> livekit
   caddy --> collabora
+  caddy --> openpencil
   caddy -. ACME .-> le
 
   app -- "OIDC, JMAP" --> stalwart
@@ -163,13 +166,14 @@ flowchart TB
   egress -- MP4 --> data
   collabora -- WOPI --> app
   app -- "audio" --> whisper
+  app -- "design tools" --> engine
   app -.-> minimax
   app -. OAuth .-> oauth
   data -. nightly .-> rclone
   stalwart -. nightly .-> rclone
 
   classDef optional stroke-dasharray: 5 4
-  class collabora,whisper,egress,minimax,oauth,rclone optional
+  class collabora,whisper,egress,minimax,oauth,rclone,openpencil,engine optional
 ```
 
 | Service | Needed for | Required? | How to turn it on |
@@ -180,6 +184,7 @@ flowchart TB
 | **LiveKit** + **Redis** | Meet (video calls, screen sharing) | yes, for Meet | `livekit`, `redis`; `LIVEKIT_*` variables |
 | **LiveKit Egress** | recording calls to MP4 | optional | `EGRESS_ENABLED=true` |
 | **Collabora Online** | editing Word / Excel / PowerPoint files in Docs; reading office files over MCP | optional | profile `office`, `COLLABORA_URL` |
+| **OpenPencil** editor + engine | designs (.fig) in Docs and on the meeting stage; the agent's `design_*` tools | optional | profile `design`, images from `deploy/openpencil`, `OPENPENCIL_*` |
 | **Whisper** (speaches) | server-side meeting transcripts | optional | profile `whisper`, `WHISPER_URL` |
 | **MiniMax API** | built-in assistant users can turn on without their own agent or key | optional | `MINIMAX_API_KEY` |
 | **GitHub, Google, Atlassian, Notion, Slack** | connected accounts that agents can use as the user | optional | `CONNECT_<PROVIDER>_CLIENT_ID` / `_SECRET` |

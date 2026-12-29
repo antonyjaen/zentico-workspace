@@ -2,7 +2,8 @@
 // design file, headless, for the workspace's agent tools (src/lib/mcp/design-tools.ts). Internal
 // only: no port is published; the workspace container reaches it on the compose network.
 //
-//   GET  /tools                          → the tool list (name, description, input schema)
+//   GET  /tools                          → the tool list (name, effect: read|write, description)
+//   GET  /tools/<name>                   → one tool with its input schema
 //   POST /call?tool=<name>&write=1       body: the .fig file (may be empty for a new document),
 //        header x-tool-args: <JSON args> → { result, file?: base64 of the changed .fig }
 //
@@ -38,6 +39,23 @@ const parse = (text: string) => {
 };
 
 let toolsCache: unknown = null;
+const describeCache = new Map<string, unknown>();
+
+/** A new, empty document (one page, no layers): the CLI's headless mode needs a file to start from. */
+let blank: Uint8Array | null = null;
+async function blankDocument(): Promise<Uint8Array> {
+  if (blank) return blank;
+  const dir = await mkdtemp(join(tmpdir(), "op-blank-"));
+  try {
+    await writeFile(join(dir, "blank.html"), "<!doctype html><html><body></body></html>");
+    const r = await run(["import", join(dir, "blank.html"), "-o", join(dir, "blank.fig"), "--page-name", "Page 1"]);
+    if (r.code !== 0) throw new Error(r.err.slice(-1000) || "could not create a blank document");
+    blank = new Uint8Array(await readFile(join(dir, "blank.fig")));
+    return blank;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
 
 Bun.serve({
   port: Number(process.env.PORT ?? 8090),
@@ -54,6 +72,15 @@ Bun.serve({
       }
       return json(toolsCache);
     }
+    const one = /^\/tools\/([a-z][a-z0-9_]{0,63})$/.exec(url.pathname);
+    if (req.method === "GET" && one) {
+      if (!describeCache.has(one[1])) {
+        const r = await run(["tool", "describe", one[1], "--json"]);
+        if (r.code !== 0) return json({ error: r.err.slice(-1000) || "unknown tool" }, 404);
+        describeCache.set(one[1], parse(r.out));
+      }
+      return json(describeCache.get(one[1]));
+    }
     if (req.method === "POST" && url.pathname === "/call") {
       const tool = url.searchParams.get("tool") ?? "";
       if (!/^[a-z][a-z0-9_]{0,63}$/.test(tool)) return json({ error: "bad tool name" }, 400);
@@ -64,17 +91,17 @@ Bun.serve({
       } catch {
         return json({ error: "x-tool-args is not JSON" }, 400);
       }
-      const body = new Uint8Array(await req.arrayBuffer());
+      let body = new Uint8Array(await req.arrayBuffer());
       if (body.byteLength > MAX_FILE) return json({ error: "file too large" }, 413);
+      // No file: start from a new, empty document.
+      if (!body.byteLength) body = await blankDocument();
       const dir = await mkdtemp(join(tmpdir(), "op-"));
       try {
         const file = join(dir, "design.fig");
         const out = join(dir, "out.fig");
         const args = ["tool", "call", tool];
-        if (body.byteLength) {
-          await writeFile(file, body);
-          args.push(file);
-        }
+        await writeFile(file, body);
+        args.push(file);
         args.push("--args-file", "-", "--json");
         if (write) args.push("-o", out);
         const r = await run(args, argsText);
