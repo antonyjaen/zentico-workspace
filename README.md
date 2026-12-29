@@ -115,26 +115,75 @@ integration with your own AI agent. English and Spanish UI.
 
 ## Architecture
 
+Everything runs on one server with Docker Compose ([`deploy/compose.yaml`](deploy/compose.yaml)).
+Solid boxes are required; dashed boxes are optional.
+
 ```mermaid
 flowchart LR
-  browser["Browser / desktop / mobile app"] --> caddy["Caddy (TLS reverse proxy)"]
-  caddy --> app["Zentico Workspace<br/>Next.js 15"]
-  caddy --> lk["LiveKit"]
-  caddy --> collabora["Collabora Online"]
+  subgraph clients["Clients"]
+    browser["Browser · desktop app · mobile app"]
+    native["Native mail / calendar apps"]
+    agent["Your AI agent<br/>Claude Code · Codex · Gemini CLI"]
+  end
 
-  app -- "OIDC sign-in" --> stalwart["Stalwart<br/>mail · calendars · contacts · files"]
-  app -- "JMAP (+ push)" --> stalwart
-  app -- "access tokens · Twirp API" --> lk
-  lk --- egress["LiveKit Egress"]
-  egress --- redis[("Redis")]
-  lk --- redis
-  app -- "OpenAI-compatible API" --> whisper["Whisper server<br/>(speaches / faster-whisper)"]
-  collabora -- "WOPI" --> app
-  app --- data[("DATA_DIR<br/>SQLite + files")]
+  subgraph server["Your server: Docker Compose"]
+    caddy["Caddy<br/>TLS reverse proxy · :80 :443"]
+    app["Zentico Workspace<br/>Next.js · team.DOMAIN"]
+    data[("DATA_DIR volume<br/>SQLite · chat files · recordings")]
+    stalwart["Stalwart<br/>mail · calendars · contacts · files · sign-in<br/>mail.DOMAIN"]
+    livekit["LiveKit<br/>video calls · meet.DOMAIN"]
+    redis[("Redis")]
+    egress["LiveKit Egress<br/>call recording"]
+    collabora["Collabora Online<br/>office.DOMAIN"]
+    whisper["Whisper (speaches)<br/>meeting transcripts"]
+  end
 
-  clients["Native mail / calendar apps"] -- "IMAP · SMTP · CalDAV · CardDAV" --> stalwart
-  agent["Your AI agent<br/>Claude Code · Codex · Gemini CLI · …"] -- "MCP + bridge" --> app
+  subgraph external["Outside services"]
+    le["Let's Encrypt<br/>certificates"]
+    minimax["MiniMax API<br/>built-in assistant"]
+    oauth["GitHub · Google · Atlassian<br/>Notion · Slack"]
+    rclone["Backup target<br/>rclone remote (e.g. Google Drive)"]
+  end
+
+  browser -- HTTPS --> caddy
+  agent -- "MCP + bridge" --> caddy
+  native -- "IMAP · SMTP · CalDAV · CardDAV<br/>:25 :465 :587 :993 :4190" --> stalwart
+
+  caddy --> app
+  caddy --> stalwart
+  caddy --> livekit
+  caddy --> collabora
+  caddy -. ACME .-> le
+
+  app -- "OIDC sign-in · JMAP + push" --> stalwart
+  app -- "tokens · server API" --> livekit
+  app --- data
+  livekit --- redis
+  egress --- redis
+  egress -- MP4 --> data
+  collabora -- WOPI --> app
+  app -- "speech to text" --> whisper
+  app -. "hosted agent" .-> minimax
+  app -. "connected accounts (OAuth)" .-> oauth
+  data -. "backup.sh, nightly" .-> rclone
+  stalwart -. "backup.sh, nightly" .-> rclone
+
+  classDef optional stroke-dasharray: 5 4
+  class collabora,whisper,egress,minimax,oauth,rclone optional
 ```
+
+| Service | Needed for | Required? | How to turn it on |
+| --- | --- | --- | --- |
+| **Zentico Workspace** (this app) | the web app, MCP server, chat, meetings, dashboard | yes | `workspace` service, `deploy/workspace.env` |
+| **Stalwart** | mail, calendars, contacts, Drive files, sign-in (OIDC) | yes | `stalwart` service; create the OIDC client in its admin |
+| **Caddy** | HTTPS for `team.`, `mail.`, `meet.` (and `office.`) subdomains | yes | `caddy` service, `deploy/Caddyfile` |
+| **LiveKit** + **Redis** | Meet (video calls, screen sharing) | yes, for Meet | `livekit`, `redis`; `LIVEKIT_*` variables |
+| **LiveKit Egress** | recording calls to MP4 | optional | `EGRESS_ENABLED=true` |
+| **Collabora Online** | editing Word / Excel / PowerPoint files in Docs; reading office files over MCP | optional | profile `office`, `COLLABORA_URL` |
+| **Whisper** (speaches) | server-side meeting transcripts | optional | profile `whisper`, `WHISPER_URL` |
+| **MiniMax API** | built-in assistant users can turn on without their own agent or key | optional | `MINIMAX_API_KEY` |
+| **GitHub, Google, Atlassian, Notion, Slack** | connected accounts that agents can use as the user | optional | `CONNECT_<PROVIDER>_CLIENT_ID` / `_SECRET` |
+| **rclone remote** | encrypted off-site backups of mail and app data | optional | `deploy/backup.sh`, `backup.env` |
 
 - The app keeps its own state in SQLite files under `DATA_DIR` (Node's built-in `node:sqlite`):
   chat, meetings, MCP tokens, booking pages, calendar subscriptions, dashboard, security policy.
