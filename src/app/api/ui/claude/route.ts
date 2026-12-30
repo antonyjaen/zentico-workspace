@@ -3,7 +3,7 @@
 // to the user's own Claude like a message typed in the Dashboard's Claude panel (where it shows
 // up, labelled with the mod's name); write tools Claude calls still wait for the user's approval.
 import { NextResponse, type NextRequest } from "next/server";
-import { CHAT_TEXT_MAX } from "@/app/(apps)/dashboard/model";
+import { CHAT_TEXT_MAX } from "@/app/(apps)/widgets/model";
 import { cleanChatText, sendDashboardMessage } from "@/lib/dashboard/commands";
 import { cleanTimeZone, hasWriteToken } from "@/lib/meetings/claude-commands";
 import { failure, gate, jsonError, limited, modContext, NO_STORE } from "@/lib/ui/http";

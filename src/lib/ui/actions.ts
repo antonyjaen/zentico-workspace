@@ -4,7 +4,7 @@
 // the route) and the user's in-app confirmation (the dashboard asks before calling the route).
 // Server-only.
 import { sendMessage } from "@/app/(apps)/chat/actions";
-import { DashError } from "@/app/(apps)/dashboard/model";
+import { DashError } from "@/app/(apps)/widgets/model";
 import { runTool } from "../mcp/tools";
 import type { Session } from "../session";
 import { MOD_ACTIONS } from "./schema";

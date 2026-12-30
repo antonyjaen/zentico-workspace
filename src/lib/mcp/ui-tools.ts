@@ -189,7 +189,7 @@ export const UI_TOOLS: Tool[] = [
     async run(_args, ctx) {
       const view = await run(() => syncUi(ctx.session, { force: true }));
       publish(ctx.session.email, { type: "reload" });
-      return { reloaded: true, url: `${appUrl()}/dashboard`, ...checkResult(view.errors) };
+      return { reloaded: true, url: `${appUrl()}/widgets`, ...checkResult(view.errors) };
     },
   },
   {
@@ -214,7 +214,7 @@ export const UI_TOOLS: Tool[] = [
       return {
         pageId: r.pageId,
         mods: r.mods,
-        url: page ? `${appUrl()}${page.app ? `/x/${page.app.id}` : `/dashboard/${page.id}`}` : `${appUrl()}/dashboard`,
+        url: page ? `${appUrl()}${page.app ? `/x/${page.app.id}` : `/widgets/${page.id}`}` : `${appUrl()}/widgets`,
         ...checkResult(r.view.errors),
       };
     },
@@ -253,7 +253,7 @@ export const UI_TOOLS: Tool[] = [
           };
       const view = await run(() => makeApp(ctx.session, pageId, app));
       const page = view.ui?.pages.find((p) => p.id === pageId);
-      return { pageId, app: page?.app ? { path: `/x/${page.app.id}`, name: page.app.name, hidden: page.app.hidden } : null, url: page?.app ? `${appUrl()}/x/${page.app.id}` : `${appUrl()}/dashboard/${pageId}` };
+      return { pageId, app: page?.app ? { path: `/x/${page.app.id}`, name: page.app.name, hidden: page.app.hidden } : null, url: page?.app ? `${appUrl()}/x/${page.app.id}` : `${appUrl()}/widgets/${pageId}` };
     },
   },
 ];

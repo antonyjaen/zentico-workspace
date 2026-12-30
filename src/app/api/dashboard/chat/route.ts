@@ -4,7 +4,7 @@
 // DELETE → clears the chat history (commands already sent keep running).
 // Cancel / Approve / Reject reuse /api/meet/voice/commands/[id] and /confirmations/[id].
 import { NextResponse, type NextRequest } from "next/server";
-import { CHAT_TEXT_MAX } from "@/app/(apps)/dashboard/model";
+import { CHAT_TEXT_MAX } from "@/app/(apps)/widgets/model";
 import { getSession } from "@/lib/auth";
 import { chatState } from "@/lib/dashboard/chat";
 import { cleanChatText, cleanWhere, sendDashboardMessage } from "@/lib/dashboard/commands";

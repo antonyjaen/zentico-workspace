@@ -8,7 +8,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { isFinalTurn, sanitizeDoc, type DashboardDoc, type TurnStatus, type TurnView } from "@/app/(apps)/dashboard/model";
+import { isFinalTurn, sanitizeDoc, type DashboardDoc, type TurnStatus, type TurnView } from "@/app/(apps)/widgets/model";
 import { getCommand } from "../mcp/agent";
 
 type SQLValue = null | number | bigint | string | Uint8Array;

@@ -1,7 +1,7 @@
 // The Dashboard's Claude chat: each message becomes a command for the user's own bridge
 // (tools/zentico-bridge.mjs) in the per-user queue of src/lib/mcp/agent.ts, under the pseudo-room
 // DASHBOARD_ROOM. Server-only.
-import { CHAT_TEXT_MAX } from "@/app/(apps)/dashboard/model";
+import { CHAT_TEXT_MAX } from "@/app/(apps)/widgets/model";
 import { DASHBOARD_ROOM } from "@/app/(apps)/meet/shared";
 import { agentNameFor, enqueueCommand, type CommandRow } from "../mcp/agent";
 import type { Session } from "../session";

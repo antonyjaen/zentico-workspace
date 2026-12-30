@@ -56,7 +56,7 @@ export const APP_PATHS: Record<string, string> = {
   drive: "/drive",
   meet: "/meet",
   contacts: "/contacts",
-  dashboard: "/dashboard",
+  dashboard: "/widgets",
   settings: "/settings",
 };
 

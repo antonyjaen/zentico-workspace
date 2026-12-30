@@ -71,7 +71,7 @@ export function buildGuide(): string {
   return `${GUIDE_MARKER}
 # Zentico UI — authoring guide for agents
 
-This folder (\`Zentico UI/\` in the user's Drive) **is** the user's Zentico Dashboard (\`/dashboard\`) **and the
+This folder (\`Zentico UI/\` in the user's Drive) **is** the user's Zentico Widgets page (\`/widgets\`) **and the
 customization of their whole workspace**: the theme can style every app (Mail, Chat, Calendar, Drive, Meet,
 Settings), \`ui.json\`'s \`shell\` arranges the app rail, landing app, density and top bar, and mods can run in
 slots next to Mail, Chat, Calendar and Drive or in the top bar. The files here are the source of truth: pages and
@@ -153,15 +153,15 @@ JSON files must be strict JSON (no comments, no trailing commas). Unknown proper
 }
 \`\`\`
 
-Page fields: \`id\` (lowercase letters, digits, \`-\`; unique; the URL is \`/dashboard/<id>\`, the first page is
-\`/dashboard\`), \`title\` (≤ 40), \`icon\` (see Icons, default \`layout-dashboard\`), \`pinned\` (true = an extra
+Page fields: \`id\` (lowercase letters, digits, \`-\`; unique; the URL is \`/widgets/<id>\`, the first page is
+\`/widgets\`), \`title\` (≤ 40), \`icon\` (see Icons, default \`layout-dashboard\`), \`pinned\` (true = an extra
 entry in the app rail on the left, opening the page inside the Dashboard), \`theme\` (optional per-page override of
 accent / density / background), \`app\` (turn the page into its own app, below), \`layout\` (one node).
 
 ### Pages as apps
 
 A page with \`"app"\` becomes a full app in the left rail, next to Mail or Drive (not nested under Dashboard):
-full height, no dashboard header, at \`/x/<path>\` (\`/dashboard/<id>\` keeps working).
+full height, no dashboard header, at \`/x/<path>\` (\`/widgets/<id>\` keeps working).
 
 \`\`\`json
 {

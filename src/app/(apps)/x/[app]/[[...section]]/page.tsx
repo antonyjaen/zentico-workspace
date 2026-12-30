@@ -4,7 +4,7 @@ import { getLocale } from "next-intl/server";
 import { requireSession } from "@/lib/auth";
 import { chatState } from "@/lib/dashboard/chat";
 import { syncUi, viewOf } from "@/lib/ui/service";
-import { Studio } from "../../../dashboard/Studio";
+import { Studio } from "../../../widgets/Studio";
 
 export const dynamic = "force-dynamic";
 

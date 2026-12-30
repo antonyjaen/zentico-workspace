@@ -9,11 +9,11 @@ import { AlertTriangle, PanelRightClose, PanelRightOpen, RotateCcw, Sparkles, Un
 import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ChatPanel } from "@/app/(apps)/dashboard/ChatPanel";
-import { ConfirmDialog } from "@/app/(apps)/dashboard/dialogs";
-import { ModFrame } from "@/app/(apps)/dashboard/ModFrame";
-import { isFinalTurn, type ChatState, type TurnView } from "@/app/(apps)/dashboard/model";
-import { StudioContext, type ConfirmRequest, type LiveEvent, type Selection, type StudioApi } from "@/app/(apps)/dashboard/studio-context";
+import { ChatPanel } from "@/app/(apps)/widgets/ChatPanel";
+import { ConfirmDialog } from "@/app/(apps)/widgets/dialogs";
+import { ModFrame } from "@/app/(apps)/widgets/ModFrame";
+import { isFinalTurn, type ChatState, type TurnView } from "@/app/(apps)/widgets/model";
+import { StudioContext, type ConfirmRequest, type LiveEvent, type Selection, type StudioApi } from "@/app/(apps)/widgets/studio-context";
 import { CUSTOMIZE_KEY, formatErrors, shellFromUi, type PointerOp, type ShellSlot, type SlotName, type UiView } from "@/lib/ui/schema";
 import { SAFE_PATH } from "@/lib/ui/workspace";
 import { CUSTOMIZE_EVENT, openCustomize, UI_EVENT, useUiShell } from "./UiShell";
@@ -70,7 +70,7 @@ export function WorkspaceUiProvider({ children }: { children: ReactNode }) {
   const commands = useRef(new Set<(c: { mod: string; command: string }) => void>());
   const waiters = useRef(new Map<string, ((t: TurnView) => void)[]>());
 
-  const onStudio = pathname.startsWith("/dashboard");
+  const onStudio = pathname.startsWith("/widgets");
   const slots = shell.prefs.slots;
   const hasSlotHere = !!slots.topbar || !!slots[SIDE_SLOTS[appOfPath(pathname)]];
   // The Dashboard has its own connection and chat panel (only a top-bar slot needs ours there).
@@ -139,7 +139,7 @@ export function WorkspaceUiProvider({ children }: { children: ReactNode }) {
   const show = useCallback(
     (prefill: string) => {
       // On the Dashboard, its own Claude panel is the place.
-      if (pathname.startsWith("/dashboard")) {
+      if (pathname.startsWith("/widgets")) {
         window.dispatchEvent(new CustomEvent(UI_EVENT, { detail: { action: "claude" } }));
         return;
       }
@@ -234,7 +234,7 @@ export function WorkspaceUiProvider({ children }: { children: ReactNode }) {
       openApp: (path) => router.push(path),
       navigate: (id) => {
         const p = viewRef.current?.ui?.pages.find((x) => x.id === id);
-        if (p) router.push(p.app ? `/x/${p.app.id}` : `/dashboard/${p.id}`);
+        if (p) router.push(p.app ? `/x/${p.app.id}` : `/widgets/${p.id}`);
       },
       selection,
       select: setSelection,

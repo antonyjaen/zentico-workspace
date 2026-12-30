@@ -1,4 +1,4 @@
-// /dashboard and /dashboard/<pageId>: the user's Zentico UI pages. The server syncs the UI with
+// /widgets and /widgets/<pageId>: the user's Zentico UI pages. The server syncs the UI with
 // the user's `Zentico UI/` Drive folder first (creating it on first use, migrating a classic
 // dashboard); if Drive is unreachable the last stored UI is shown and the page keeps polling.
 import { getLocale } from "next-intl/server";

@@ -127,8 +127,8 @@ export function AppRail() {
         if (entry.kind === "app") return customLink(entry.app);
         const { id, href, icon: Icon, color, match = [] } = entry.app;
         // Pinned dashboard pages get their own entry: the Dashboard entry isn't "current" on them.
-        const onPinned = pinned.some((p) => pathname === `/dashboard/${p.id}`);
-        const active = [href, ...match].some((p) => pathname === p || pathname.startsWith(`${p}/`)) && !(id === "dashboard" && onPinned);
+        const onPinned = pinned.some((p) => pathname === `/widgets/${p.id}`);
+        const active = [href, ...match].some((p) => pathname === p || pathname.startsWith(`${p}/`)) && !(id === "widgets" && onPinned);
         return (
           <Link key={id} href={href} aria-current={active ? "page" : undefined} className={ITEM} title={t(id)}>
             <span className={ICON_BOX}>
@@ -142,7 +142,7 @@ export function AppRail() {
       {(pinned.length > 0 || apps.length > 0) && <span aria-hidden className="my-1.5 h-px w-8 bg-line" />}
       {pinned.map((p) => {
         const Icon = uiIcon(p.icon);
-        const href = `/dashboard/${p.id}`;
+        const href = `/widgets/${p.id}`;
         const active = pathname === href;
         return (
           <Link key={`p-${p.id}`} href={href} aria-current={active ? "page" : undefined} className={ITEM} title={p.title}>

@@ -4,7 +4,7 @@
 // ids are node ids. Every edit is a validated, undoable write of ui.json / theme.json, published
 // live to the user's open dashboards; edits only change the user's own UI, so they are
 // `selfService` (never held for the in-call / in-dashboard confirmation).
-import { DATA_QUERIES } from "@/app/(apps)/dashboard/model";
+import { DATA_QUERIES } from "@/app/(apps)/widgets/model";
 import { randomBytes } from "node:crypto";
 import {
   COMPONENT_NAMES,
@@ -122,7 +122,7 @@ export const DASHBOARD_TOOLS: Tool[] = [
     inputSchema: { type: "object", properties: {} },
     async run(_args, ctx) {
       const view = await guard(() => syncUi(ctx.session));
-      return { ...summarizeUi(view.ui), theme: view.ui?.theme, errors: view.errors.length ? formatErrors(view.errors) : undefined, url: `${appUrl()}/dashboard`, undoSteps: view.undo };
+      return { ...summarizeUi(view.ui), theme: view.ui?.theme, errors: view.errors.length ? formatErrors(view.errors) : undefined, url: `${appUrl()}/widgets`, undoSteps: view.undo };
     },
   },
   {

@@ -6,6 +6,7 @@
   "apps": {
     "mail": "Mail",
     "dashboard": "Dashboard",
+    "widgets": "Widgets",
     "calendar": "Calendar",
     "contacts": "Contacts",
     "drive": "Drive",

@@ -1,10 +1,10 @@
 // Data for dashboard components and mods: POST { query, args?, timeZone?, modId? } → { data } | { error }.
-// Only the read-only queries in DATA_QUERIES (src/app/(apps)/dashboard/model.ts), run with the
+// Only the read-only queries in DATA_QUERIES (src/app/(apps)/widgets/model.ts), run with the
 // signed-in user's own session. Mods and custom widgets reach this only through the page's
 // postMessage bridge (their sandboxed iframes have no cookies of their own); with modId the query
 // must be one mods may use (MOD_QUERIES) and its permission declared and granted.
 import { NextResponse, type NextRequest } from "next/server";
-import { DashError, isDataQuery } from "@/app/(apps)/dashboard/model";
+import { DashError, isDataQuery } from "@/app/(apps)/widgets/model";
 import { getSession } from "@/lib/auth";
 import { runQuery } from "@/lib/dashboard/data";
 import { jsonError, NO_STORE, sameOrigin } from "@/lib/meetings/http";

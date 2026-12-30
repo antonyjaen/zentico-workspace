@@ -35,6 +35,7 @@ const APP_HREF: Record<string, string> = {
   meet: "/meet",
   contacts: "/contacts",
   dashboard: "/dashboard",
+  widgets: "/widgets",
   settings: "/settings",
 };
 
@@ -117,25 +118,25 @@ export function UiShellProvider({ initial, children }: { initial: UiShell; child
       switch (b.action) {
         case "goto": {
           const app = shell.apps.find((a) => a.pageId === b.page);
-          router.push(app ? `/x/${app.id}` : `/dashboard/${b.page}`);
+          router.push(app ? `/x/${app.id}` : `/widgets/${b.page}`);
           break;
         }
         case "open":
-          router.push(b.href ?? APP_HREF[b.app ?? "dashboard"] ?? "/dashboard");
+          router.push(b.href ?? APP_HREF[b.app ?? "widgets"] ?? "/widgets");
           break;
         default: {
           // Outside the Dashboard, "claude" opens Customize with Claude over the current app.
-          if (b.action === "claude" && !pathname.startsWith("/dashboard")) {
+          if (b.action === "claude" && !pathname.startsWith("/widgets")) {
             openCustomize();
             break;
           }
           const detail: UiActionEvent = b.action === "mod" ? { action: "mod", mod: b.mod, command: b.command } : { action: b.action };
-          const onStudio = pathname.startsWith("/dashboard") || pathname.startsWith("/x/");
+          const onStudio = pathname.startsWith("/widgets") || pathname.startsWith("/x/");
           if (!onStudio && b.action !== "mod") {
             try {
               sessionStorage.setItem("zw-ui-pending", JSON.stringify(detail));
             } catch {}
-            router.push("/dashboard");
+            router.push("/widgets");
           } else window.dispatchEvent(new CustomEvent(UI_EVENT, { detail }));
         }
       }

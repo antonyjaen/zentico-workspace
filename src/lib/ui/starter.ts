@@ -1,7 +1,7 @@
 // Starter content for `Zentico UI/`: the default ui.json / theme.json / keys.json (Home similar to
 // the classic dashboard plus a page with the example mods), the migration of a classic sqlite
 // dashboard into files, and the built-in library of recommended layouts ("templates"). Client-safe.
-import type { DashboardDoc } from "@/app/(apps)/dashboard/model";
+import type { DashboardDoc } from "@/app/(apps)/widgets/model";
 import { BUILTIN_MODS } from "./mods";
 import { LIBRARY_INFO, LIBRARY_MODS } from "./mods-library";
 import { checkUi, KEYS_FILE, THEME_FILE, UI_FILE, type IconName } from "./schema";

@@ -2,7 +2,7 @@
 // per-user rate limiter, error mapping, and the mod context (declared ∩ granted permissions).
 // Server-only.
 import { NextResponse, type NextRequest } from "next/server";
-import { DashError } from "@/app/(apps)/dashboard/model";
+import { DashError } from "@/app/(apps)/widgets/model";
 import { getSession } from "../auth";
 import { DriveError } from "../drive";
 import { jsonError, NO_STORE, sameOrigin } from "../meetings/http";

@@ -27,7 +27,7 @@ export function parseRoomInput(input: string): string | null {
  */
 export const DASHBOARD_ROOM = "~dashboard";
 
-export const meetHref = (room: string) => (room === DASHBOARD_ROOM ? "/dashboard" : `/meet/${room}`);
+export const meetHref = (room: string) => (room === DASHBOARD_ROOM ? "/widgets" : `/meet/${room}`);
 
 /** Chat payloads travel over the reliable data channel under this topic. */
 export const CHAT_TOPIC = "zw-chat";

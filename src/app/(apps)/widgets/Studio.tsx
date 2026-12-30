@@ -421,7 +421,7 @@ export function Studio({ initialView, initialChat, mode, pageId: requestedPage, 
       openApp: (path: string) => router.push(path),
       navigate: (id: string) => {
         const p = viewRef.current.ui?.pages.find((x) => x.id === id);
-        if (p) router.push(p.app ? `/x/${p.app.id}` : `/dashboard/${p.id}`);
+        if (p) router.push(p.app ? `/x/${p.app.id}` : `/widgets/${p.id}`);
       },
       selection,
       select: setSelection,
@@ -473,7 +473,7 @@ export function Studio({ initialView, initialChat, mode, pageId: requestedPage, 
     ]);
     if (err) setToast(err);
     else {
-      router.push(`/dashboard/${id}`);
+      router.push(`/widgets/${id}`);
       setEditing(true);
     }
   };
@@ -482,7 +482,7 @@ export function Studio({ initialView, initialChat, mode, pageId: requestedPage, 
     if (!ui || !page || ui.pages.length < 2 || !window.confirm(t("deletePageConfirm", { title: page.title }))) return;
     const err = await patch([{ op: "remove", pointer: `/pages/${pageIndex}` }]);
     if (err) setToast(err);
-    else router.push("/dashboard");
+    else router.push("/widgets");
   };
 
   const addBlock = async (choice: BlockChoice) => {
@@ -538,7 +538,7 @@ export function Studio({ initialView, initialChat, mode, pageId: requestedPage, 
           ) : (
             <>
               <p className="text-[15px] font-medium text-ink">{mode === "app" ? t("appNotFound") : t("pageNotFound")}</p>
-              <Link href="/dashboard" className="mt-3 inline-block text-[13px] font-medium text-[var(--color-accent)] hover:underline">
+              <Link href="/widgets" className="mt-3 inline-block text-[13px] font-medium text-[var(--color-accent)] hover:underline">
                 {t("backToDashboard")}
               </Link>
             </>
@@ -596,7 +596,7 @@ export function Studio({ initialView, initialChat, mode, pageId: requestedPage, 
             setView(v);
             setDialog(null);
             const p = v.pageId ? v.ui?.pages.find((x) => x.id === v.pageId) : null;
-            if (p) router.push(p.app ? `/x/${p.app.id}` : `/dashboard/${p.id}`);
+            if (p) router.push(p.app ? `/x/${p.app.id}` : `/widgets/${p.id}`);
             else setToast(kind === "mod" ? t("modInstalled") : t("installed"));
           }}
         />
@@ -627,7 +627,7 @@ export function Studio({ initialView, initialChat, mode, pageId: requestedPage, 
               onClose={() => setDialog(null)}
               onRemove={async () => {
                 const err = await patch([{ op: "remove", pointer: `/pages/${i}/app` }]);
-                if (!err) router.push(`/dashboard/${p.id}`);
+                if (!err) router.push(`/widgets/${p.id}`);
                 return err;
               }}
               onSave={async (s) => {
@@ -745,7 +745,7 @@ export function Studio({ initialView, initialChat, mode, pageId: requestedPage, 
             <nav aria-label={t("pages")} className="ml-1 flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
               {dashPages.map((p, i) => {
                 const Icon = uiIcon(p.icon);
-                const href = i === 0 ? "/dashboard" : `/dashboard/${p.id}`;
+                const href = i === 0 ? "/widgets" : `/widgets/${p.id}`;
                 return (
                   <Link
                     key={p.id}

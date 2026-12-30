@@ -3,7 +3,7 @@
 // context, so every argument is validated there too. Server-only.
 import { threadHref } from "@/app/(apps)/mail/hrefs";
 import { nativeKind, openHref } from "@/app/(apps)/docs/shared";
-import { DATA_QUERIES, DashError, isTimeZoneName, type DataQuery } from "@/app/(apps)/dashboard/model";
+import { DATA_QUERIES, DashError, isTimeZoneName, type DataQuery } from "@/app/(apps)/widgets/model";
 import { getNode, listChildren, recentFiles, searchNodes, type DriveNode } from "@/lib/drive";
 import type { Session } from "@/lib/session";
 import { runTool } from "@/lib/mcp/tools";

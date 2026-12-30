@@ -1,5 +1,5 @@
 // Snapshot of the Dashboard's Claude chat for the UI (turns, pending confirmations, bridge). Server-only.
-import type { ChatState } from "@/app/(apps)/dashboard/model";
+import type { ChatState } from "@/app/(apps)/widgets/model";
 import { DASHBOARD_ROOM } from "@/app/(apps)/meet/shared";
 import { hasWriteToken } from "../meetings/claude-commands";
 import { bridgeStatus, pendingConfirmations } from "../mcp/agent";

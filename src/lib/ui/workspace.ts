@@ -184,6 +184,7 @@ export const SAFE_PATH = "/ui-safe";
 export const BUILTIN_HREF: Record<string, string> = {
   mail: "/mail",
   dashboard: "/dashboard",
+  widgets: "/widgets",
   chat: "/chat",
   calendar: "/calendar",
   drive: "/drive",
