@@ -3,10 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { requireSession } from "@/lib/auth";
-import { unseal } from "@/lib/crypto";
-import { setHostedAgent } from "@/lib/mcp/agent";
+import { seal, unseal } from "@/lib/crypto";
+import { removeModelKey, setHostedAgent, setModelKey } from "@/lib/mcp/agent";
 import { userTokens } from "@/lib/mcp/db";
-import { hostedAvailable, startHostedAgents } from "@/lib/mcp/hosted";
+import { hostedAvailable, MINIMAX_BASE_URL, startHostedAgents } from "@/lib/mcp/hosted";
 import { createToken, type KeyAuth, MAX_EXPIRY_DAYS, reauthorizeToken, revokeToken, TokenError } from "@/lib/mcp/tokens";
 import { revokeGrant } from "@/lib/oidc";
 import { MCP_SETUP_COOKIE, type McpSetup, type Session } from "@/lib/session";
@@ -96,11 +96,54 @@ export async function reauthorizeTokenAction(id: unknown): Promise<ReauthorizeRe
 /** Turns on the built-in assistant (MiniMax, run by the workspace) acting through one of the user's tokens. */
 export async function enableHostedAction(id: unknown): Promise<{ ok: boolean }> {
   const session = await requireSession();
-  if (typeof id !== "string" || !ID.test(id) || !hostedAvailable()) return { ok: false };
+  if (typeof id !== "string" || !ID.test(id) || !hostedAvailable(session.email)) return { ok: false };
   const row = userTokens(session.sub).find((t) => t.id === id);
   if (!row || row.scope !== "write") return { ok: false };
   setHostedAgent(session.email, row.id);
   startHostedAgents();
+  revalidatePath("/settings/integrations");
+  return { ok: true };
+}
+
+export type ModelKeyResult = { ok: true; hint: string } | { ok: false; error: "invalid" | "rejected" | "unreachable" };
+
+/**
+ * Saves the user's own MiniMax API key for the built-in assistant, after one tiny request proves
+ * MiniMax accepts it. Stored sealed; only its last characters are ever shown back.
+ */
+export async function saveModelKeyAction(raw: unknown): Promise<ModelKeyResult> {
+  const session = await requireSession();
+  const key = typeof raw === "string" ? raw.trim() : "";
+  if (key.length < 20 || key.length > 600 || /\s/.test(key)) return { ok: false, error: "invalid" };
+  let res: Response;
+  try {
+    res = await fetch(`${MINIMAX_BASE_URL}/v1/messages`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({ model: process.env.HOSTED_AGENT_MODEL?.trim() || "MiniMax-M3", max_tokens: 1, messages: [{ role: "user", content: "ping" }] }),
+      signal: AbortSignal.timeout(20_000),
+      cache: "no-store",
+    });
+  } catch {
+    return { ok: false, error: "unreachable" };
+  }
+  if (res.status === 401 || res.status === 403) return { ok: false, error: "rejected" };
+  if (!res.ok) {
+    // Never log the key; the status says enough.
+    console.error("[hosted] checking a user's MiniMax key answered", res.status);
+    if (res.status >= 500) return { ok: false, error: "unreachable" };
+    return { ok: false, error: "rejected" };
+  }
+  const hint = key.slice(-4);
+  setModelKey(session.email, "minimax", await seal(key), hint);
+  startHostedAgents();
+  revalidatePath("/settings/integrations");
+  return { ok: true, hint };
+}
+
+export async function removeModelKeyAction(): Promise<{ ok: boolean }> {
+  const session = await requireSession();
+  removeModelKey(session.email);
   revalidatePath("/settings/integrations");
   return { ok: true };
 }

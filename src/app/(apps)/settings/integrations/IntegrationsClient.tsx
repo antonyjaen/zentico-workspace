@@ -1,9 +1,9 @@
 "use client";
 
-import { Check, ChevronRight, Copy, Loader2, Sparkles } from "lucide-react";
+import { Check, ChevronRight, Copy, KeyRound, Loader2, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { createTokenAction, enableHostedAction, reauthorizeTokenAction, revokeTokenAction } from "./actions";
+import { createTokenAction, enableHostedAction, reauthorizeTokenAction, removeModelKeyAction, revokeTokenAction, saveModelKeyAction } from "./actions";
 import { bridgeCommands, copyFor, isCli, mcpSnippet, SETUP_AGENTS, TOKEN_ENV, type BridgeAgent, type Copy as CopyText, type SetupAgent } from "./copy";
 import type { ClaudeStatus, TokenView } from "./status";
 
@@ -319,6 +319,77 @@ function AgentNameCard({ c }: { c: CopyText }) {
   );
 }
 
+/** The user's own MiniMax key for the built-in assistant: checked with MiniMax, then stored sealed. */
+function ModelKeyCard({ c, hint, workspaceKey }: { c: CopyText; hint: string | null; workspaceKey: boolean }) {
+  const router = useRouter();
+  const [key, setKey] = useState("");
+  const [current, setCurrent] = useState(hint);
+  const [state, setState] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [busy, startBusy] = useTransition();
+
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    setState(null);
+    startBusy(async () => {
+      const r = await saveModelKeyAction(key);
+      if (!r.ok) return setState({ tone: "error", text: c.keyErrors[r.error] });
+      setKey("");
+      setCurrent(r.hint);
+      setState({ tone: "ok", text: c.keySaved(r.hint) });
+      router.refresh();
+    });
+  };
+  const remove = () =>
+    startBusy(async () => {
+      await removeModelKeyAction();
+      setCurrent(null);
+      setState({ tone: "ok", text: c.keyRemoved });
+      router.refresh();
+    });
+
+  const field = "h-9 min-w-0 flex-1 rounded-md border border-line-strong bg-sheet px-2.5 font-mono text-[13px] text-ink outline-none focus:border-ink";
+  return (
+    <section aria-labelledby="model-key-title" className="rounded-xl border border-line bg-sheet p-4 md:p-5">
+      <h3 id="model-key-title" className="flex items-center gap-2 text-[16px] font-semibold text-ink">
+        <KeyRound size={16} aria-hidden />
+        {c.keyTitle}
+      </h3>
+      <p className="mt-1 text-[13px] leading-relaxed text-ink-mute">{workspaceKey ? c.keyHint : c.keyHintNoWorkspace}</p>
+      {current && <p className="mt-2 text-[13px] text-ink">{c.keyCurrent(current)}</p>}
+      <form onSubmit={save} className="mt-3 flex flex-wrap items-center gap-2">
+        <label className="sr-only" htmlFor="model-key">
+          {c.keyLabel}
+        </label>
+        <input
+          id="model-key"
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          className={field}
+          value={key}
+          placeholder={c.keyPlaceholder}
+          onChange={(e) => setKey(e.target.value)}
+          disabled={busy}
+        />
+        <button type="submit" className={smallBtn} disabled={busy || !key.trim()}>
+          {busy ? <Loader2 size={14} aria-hidden className="animate-spin" /> : null}
+          {c.keySave}
+        </button>
+        {current && (
+          <button type="button" className={smallBtn} onClick={remove} disabled={busy}>
+            {c.keyRemove}
+          </button>
+        )}
+      </form>
+      {state && (
+        <p role="status" className={`mt-2 text-[12.5px] ${state.tone === "ok" ? "text-signal" : "text-danger"}`}>
+          {state.text}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function Progress({ done, waiting, finished }: { done: boolean; waiting: string; finished: string }) {
   return (
     <p className={`flex items-center gap-2 text-[13px] ${done ? "text-signal" : "text-ink-soft"}`}>
@@ -379,6 +450,8 @@ export function IntegrationsClient({
   initial,
   audit,
   hosted,
+  workspaceKey,
+  modelKeyHint,
 }: {
   locale: string;
   endpoint: string;
@@ -386,8 +459,12 @@ export function IntegrationsClient({
   tools: ToolView[];
   initial: ClaudeStatus;
   audit: AuditView[];
-  /** The workspace can run the built-in assistant (its MiniMax key is set). */
+  /** This user can run the built-in assistant (the workspace's MiniMax key, or their own). */
   hosted: boolean;
+  /** The workspace has a MiniMax key of its own. */
+  workspaceKey: boolean;
+  /** Last characters of the user's own MiniMax key, when they saved one. */
+  modelKeyHint: string | null;
 }) {
   const c = copyFor(locale);
   const router = useRouter();
@@ -397,8 +474,8 @@ export function IntegrationsClient({
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ id: string; token: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  // The built-in assistant is only offered when the workspace has its model key.
-  const agents = SETUP_AGENTS.filter((a) => a !== "minimax" || hosted);
+  // The built-in assistant is always offered: with no key to run it, the user adds their own below.
+  const agents = SETUP_AGENTS;
   const pick = (a: SetupAgent) => {
     setAgent(a);
     setNotice(null);
@@ -627,7 +704,7 @@ export function IntegrationsClient({
             <div className="space-y-4 border-t border-line pt-4">
               <AgentPicker value={agent} onChange={pick} agents={agents} c={c} />
               <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-                <button type="button" className={primaryBtn} onClick={connect} disabled={pending || !agent}>
+                <button type="button" className={primaryBtn} onClick={connect} disabled={pending || !agent || (agent === "minimax" && !hosted)}>
                   {pending ? <Loader2 size={15} aria-hidden className="animate-spin" /> : <Sparkles size={15} aria-hidden />}
                   {pending ? c.connecting : agent === "minimax" ? c.hostedConnect : usable.length ? c.connectAnother : c.connect}
                 </button>
@@ -647,6 +724,7 @@ export function IntegrationsClient({
                   </select>
                 </label>
               </div>
+              {agent === "minimax" && !hosted && <p className="text-[13px] text-ink-mute">{c.keyNeeded}</p>}
             </div>
           )}
           {notice && (
@@ -661,6 +739,8 @@ export function IntegrationsClient({
           )}
         </div>
       </section>
+
+      <ModelKeyCard c={c} hint={modelKeyHint} workspaceKey={workspaceKey} />
 
       <AgentNameCard c={c} />
 

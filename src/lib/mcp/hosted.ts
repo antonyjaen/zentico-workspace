@@ -1,10 +1,11 @@
 // The built-in assistant: the workspace itself runs the queued commands (meetings, chat, dashboard)
-// of users who turned it on, with the workspace's own MiniMax key — nothing to install, no key of
-// their own. It does what tools/zentico-bridge.mjs does in API mode (same prompts, tool loop and
+// of users who turned it on, with their own MiniMax key (Settings → Integrations) or else the
+// workspace's — nothing to install. It does what tools/zentico-bridge.mjs does in API mode (same prompts, tool loop and
 // spoken-reply protocol, imported from that file), but calls the workspace tools in-process as the
 // user's access token, the way /api/mcp does: write tools still wait for the user's confirmation.
 // Server-only; one process owns the worker (like the command queue in agent.ts).
 import { runWithSession } from "../auth";
+import { unseal } from "../crypto";
 import { connectedProviders } from "../connect/store";
 import { env } from "../env";
 import { bridgePayload } from "../meetings/claude-commands";
@@ -14,7 +15,9 @@ import {
   bridgeConnected,
   bridgeSeen,
   claimQueued,
+  hasAnyModelKey,
   hostedAgents,
+  modelKeyOf,
   onWake,
   PROGRESS_MAX,
   removeHostedAgent,
@@ -29,7 +32,7 @@ import { listTools, runTool } from "./tools";
 
 const BASE_URL = "https://api.minimax.io/anthropic";
 const MODEL = () => process.env.HOSTED_AGENT_MODEL?.trim() || "MiniMax-M3";
-const apiKey = () => process.env.MINIMAX_API_KEY?.trim() ?? "";
+const workspaceKey = () => process.env.MINIMAX_API_KEY?.trim() ?? "";
 /** Reported like a bridge ("zentico-bridge/<v> <family> (<host>)"): the status shows "MiniMax on Zentico". */
 const CLIENT = "zentico-bridge/hosted minimax (Zentico)";
 
@@ -41,8 +44,23 @@ const RUN_TIMEOUT_MS = 15 * 60_000;
 /** The bridge's default API-mode tools (DEFAULT_API_TOOLS in tools/zentico-bridge.mjs). */
 const TOOL_PREFIXES = ["whoami", "mail_", "calendar_", "contacts_", "directory_", "drive_", "docs_", "design_", "chat_", "tasks_", "meet", "whiteboard_"];
 
-/** Whether the workspace can offer the built-in assistant (its MiniMax key is configured). */
-export const hostedAvailable = () => apiKey() !== "";
+export const MINIMAX_BASE_URL = BASE_URL;
+
+/** Whether the workspace itself has a MiniMax key (everyone can use the assistant without one). */
+export const workspaceKeyAvailable = () => workspaceKey() !== "";
+
+/** Whether this user can turn on the built-in assistant: the workspace's key, or one of their own. */
+export const hostedAvailable = (email?: string) => workspaceKeyAvailable() || (!!email && modelKeyOf(email) !== null);
+
+/** The key a user's commands run with: their own when they saved one, else the workspace's. */
+async function apiKeyFor(email: string): Promise<string> {
+  const own = modelKeyOf(email);
+  if (own) {
+    const key = await unseal<string>(own.sealed);
+    if (key) return key;
+  }
+  return workspaceKey();
+}
 
 type ToolDef = { name: string; description?: string; inputSchema?: unknown };
 type Mcp = {
@@ -138,9 +156,14 @@ async function runCommand(c: CommandRow, row: TokenRow): Promise<void> {
     const prefixes =
       payload.source === "assist" ? ["meeting_"] : payload.source === "dashboard" ? [...TOOL_PREFIXES, "ui_", "dashboard_"] : TOOL_PREFIXES;
     const tools = bridge.pickTools(await mcp.listTools(), prefixes);
+    const key = await apiKeyFor(email);
+    if (!key) {
+      applyBridgeEvent(c.id, email, { type: "failed", error: "No MiniMax API key: add yours in Settings → Integrations." });
+      return;
+    }
     const text = await bridge.anthropicLoop({
       base: BASE_URL,
-      key: apiKey(),
+      key,
       model: MODEL(),
       system: ctx.system,
       prompt: ctx.prompt,
@@ -210,7 +233,8 @@ function sync() {
   for (const h of hostedAgents()) {
     // A revoked, expired or read-only token turns the built-in assistant off.
     if (!activeTokenById(h.tokenId)) removeHostedAgent(h.email);
-    else wanted.set(h.email, h.tokenId);
+    // Without any key to run with, it waits (a key saved later starts it).
+    else if (hostedAvailable(h.email)) wanted.set(h.email, h.tokenId);
   }
   for (const [email, w] of state.workers) {
     if (wanted.get(email) !== w.tokenId) {
@@ -231,9 +255,9 @@ function sync() {
   }
 }
 
-/** Server start (instrumentation.ts) and after a user turns it on: runs the worker if the key is set. */
+/** Server start (instrumentation.ts) and after a user turns it on or saves a key: runs the workers. */
 export function startHostedAgents(): void {
-  if (!hostedAvailable()) return;
+  if (!workspaceKeyAvailable() && !hasAnyModelKey()) return;
   sync();
   if (state.timer) return;
   let lastSeen = Date.now();

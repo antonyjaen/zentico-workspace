@@ -116,6 +116,15 @@ const MIGRATIONS = [
   );`,
   // Every progress line of a command (JSON array of AgentStep), so the dashboard can show the steps.
   `ALTER TABLE commands ADD COLUMN steps TEXT;`,
+  // A user's own model API key for the built-in assistant (sealed with the app secret; hint = its
+  // last characters, the only part ever shown back). Used instead of the workspace's key.
+  `CREATE TABLE model_keys (
+    user_email TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    sealed TEXT NOT NULL,
+    hint TEXT NOT NULL,
+    updated INTEGER NOT NULL
+  );`,
 ];
 
 function open(): Database {
@@ -731,6 +740,29 @@ export function setHostedAgent(email: string, tokenId: string): void {
 
 export function removeHostedAgent(email: string): void {
   db().prepare("DELETE FROM hosted_agents WHERE user_email = ?").run(norm(email));
+}
+
+/** The user's own model key (sealed), for the built-in assistant. */
+export function modelKeyOf(email: string): { provider: string; sealed: string; hint: string } | null {
+  const r = db().prepare("SELECT provider, sealed, hint FROM model_keys WHERE user_email = ?").get(norm(email));
+  return r ? { provider: s(r.provider), sealed: s(r.sealed), hint: s(r.hint) } : null;
+}
+
+export function setModelKey(email: string, provider: string, sealed: string, hint: string): void {
+  db()
+    .prepare(
+      `INSERT INTO model_keys (user_email, provider, sealed, hint, updated) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(user_email) DO UPDATE SET provider = excluded.provider, sealed = excluded.sealed, hint = excluded.hint, updated = excluded.updated`,
+    )
+    .run(norm(email), provider, sealed, hint, Date.now());
+}
+
+export function removeModelKey(email: string): void {
+  db().prepare("DELETE FROM model_keys WHERE user_email = ?").run(norm(email));
+}
+
+export function hasAnyModelKey(): boolean {
+  return db().prepare("SELECT 1 FROM model_keys LIMIT 1").get() !== undefined;
 }
 
 export function hostedAgents(): { email: string; tokenId: string }[] {
