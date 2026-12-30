@@ -36,7 +36,9 @@
       "list": "Bulleted list",
       "link": "Insert link",
       "linkPrompt": "Link address (https:// or mailto:)",
-      "clear": "Clear formatting"
+      "clear": "Clear formatting",
+      "htmlView": "Edit the HTML (paste a signature made with a generator here)",
+      "htmlPlaceholder": "<table><tr><td>Your HTML signature…</td></tr></table>"
     },
     "identities": {
       "title": "Identities & signatures",

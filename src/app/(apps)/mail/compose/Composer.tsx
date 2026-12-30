@@ -10,6 +10,7 @@ import { composeHref, parseCompose } from "../hrefs";
 import { cancelSendAction, discardDraftAction, loadCompose, saveDraftAction, sendAction } from "./actions";
 import { parseRecipients, RecipientField, toRecipient, type Recipient } from "./RecipientField";
 import { RichEditor } from "./RichEditor";
+import { sanitizeHtml as sanitizeSignature } from "@/lib/html-signature";
 import { escapeHtml, htmlToText, sanitizeHtml, SIGNATURE_ATTR, textToHtml } from "./sanitize";
 
 // Mirrors MAX_ATTACHMENT_BYTES in src/lib/mail-compose.ts (enforced again server-side).
@@ -144,7 +145,8 @@ function formatSize(bytes: number) {
 
 function signatureHtml(identity: Identity | undefined): string {
   if (!identity) return "";
-  if (identity.htmlSignature.trim()) return sanitizeHtml(identity.htmlSignature);
+  // The signature's own allowlist (tables, inline styles, https images), as saved in Settings.
+  if (identity.htmlSignature.trim()) return sanitizeSignature(identity.htmlSignature);
   if (identity.textSignature.trim()) return textToHtml(identity.textSignature);
   return "";
 }

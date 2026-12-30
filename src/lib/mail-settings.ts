@@ -5,6 +5,7 @@ import { cache } from "react";
 import { actingAccountId, requireSession } from "./auth";
 import { actAs } from "./delegation";
 import { env } from "./env";
+import { sanitizeHtml } from "./html-signature";
 import { CAP, jmap, JmapError } from "./jmap";
 import type { Mailbox } from "./mail";
 import {
@@ -113,60 +114,8 @@ export function text(v: unknown, max: number): string {
   return v;
 }
 
-const ALLOWED_TAGS = new Set([
-  "a", "b", "strong", "i", "em", "u", "s", "br", "p", "div", "span", "ul", "ol", "li", "blockquote", "hr", "img",
-]);
-const VOID_TAGS = new Set(["br", "hr", "img"]);
-
-const escapeText = (s: string) => s.replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const escapeAttr = (s: string) => s.replace(/&(?![a-zA-Z#0-9]+;)/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-
-function safeUrl(url: string, tag: string): string | null {
-  const u = url.trim().replace(/&amp;/g, "&");
-  if (tag === "a" && /^(https?:|mailto:)/i.test(u)) return u;
-  if (tag === "img" && /^https:/i.test(u)) return u;
-  return null;
-}
-
-/**
- * Allowlist HTML sanitizer for signatures and vacation bodies: keeps simple formatting tags,
- * links (http/https/mailto) and https images; drops everything else (scripts, handlers, styles).
- */
-export function sanitizeHtml(input: string): string {
-  const src = input
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<(script|style|iframe|object|embed|template|noscript|svg|math|title|head)\b[\s\S]*?<\/\1\s*>/gi, "");
-  const out: string[] = [];
-  const tagRe = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b([^<>]*)>/g;
-  let last = 0;
-  for (let m = tagRe.exec(src); m; m = tagRe.exec(src)) {
-    out.push(escapeText(src.slice(last, m.index)));
-    last = tagRe.lastIndex;
-    const [, closing, rawName, rawAttrs] = m;
-    const tag = rawName.toLowerCase();
-    if (!ALLOWED_TAGS.has(tag)) continue;
-    if (closing) {
-      if (!VOID_TAGS.has(tag)) out.push(`</${tag}>`);
-      continue;
-    }
-    const attrs: string[] = [];
-    const attrRe = /([a-zA-Z_:][a-zA-Z0-9_:.-]*)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
-    for (let a = attrRe.exec(rawAttrs); a; a = attrRe.exec(rawAttrs)) {
-      const name = a[1].toLowerCase();
-      const value = a[3] ?? a[4] ?? a[5] ?? "";
-      if ((tag === "a" && name === "href") || (tag === "img" && name === "src")) {
-        const url = safeUrl(value, tag);
-        if (url) attrs.push(`${name}="${escapeAttr(url)}"`);
-      } else if (tag === "img" && (name === "alt" || name === "width" || name === "height")) {
-        attrs.push(`${name}="${escapeAttr(value)}"`);
-      }
-    }
-    if (tag === "a") attrs.push('target="_blank"', 'rel="noopener noreferrer"');
-    out.push(`<${tag}${attrs.length ? " " + attrs.join(" ") : ""}>`);
-  }
-  out.push(escapeText(src.slice(last)));
-  return out.join("");
-}
+/** Signatures and vacation bodies: the allowlist shared with the browser (lib/html-signature.ts). */
+export { sanitizeHtml };
 
 /* --------------------------------------------------------------- identities */
 

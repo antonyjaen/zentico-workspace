@@ -36,7 +36,9 @@
       "list": "Lista con viñetas",
       "link": "Insertar enlace",
       "linkPrompt": "Dirección del enlace (https:// o mailto:)",
-      "clear": "Quitar formato"
+      "clear": "Quitar formato",
+      "htmlView": "Editar el HTML (pega aquí una firma hecha con un generador)",
+      "htmlPlaceholder": "<table><tr><td>Tu firma en HTML…</td></tr></table>"
     },
     "identities": {
       "title": "Identidades y firmas",
