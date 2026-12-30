@@ -389,7 +389,7 @@ export type UiTheme = {
   vars: Record<string, string>;
 };
 
-export const APP_TARGETS = ["mail", "calendar", "chat", "drive", "meet", "contacts", "dashboard", "widgets", "settings"] as const;
+export const APP_TARGETS = ["assistant", "mail", "calendar", "chat", "drive", "meet", "contacts", "dashboard", "widgets", "settings"] as const;
 export type KeyAction =
   | { action: "goto"; page: string }
   | { action: "open"; app?: (typeof APP_TARGETS)[number]; href?: string }
@@ -418,7 +418,7 @@ export type ModView = ModManifest & { id: string; html: string; bytes: number; h
 /* ------------------------------------------------------------------ shell */
 
 /** Built-in apps the rail can order or hide (they stay reachable by URL and from the settings menu). */
-export const BUILTIN_APPS = ["mail", "dashboard", "widgets", "chat", "calendar", "drive", "meet", "contacts"] as const;
+export const BUILTIN_APPS = ["assistant", "mail", "dashboard", "widgets", "chat", "calendar", "drive", "meet", "contacts"] as const;
 export type BuiltinApp = (typeof BUILTIN_APPS)[number];
 /** Places outside the Dashboard where a mod can run: a right-side panel in an app, or the top bar. */
 export const SLOT_NAMES = ["mail.side", "chat.side", "calendar.side", "drive.side", "topbar"] as const;

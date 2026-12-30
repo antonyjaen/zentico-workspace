@@ -169,7 +169,8 @@ const UTTERANCE_KEEP_MS = 60 * 60_000;
 /** A command comes with the meeting audio and the user's own commands of the last 10 minutes. */
 const CONTEXT_MS = 10 * 60_000;
 export const PROGRESS_MAX = 500;
-export const RESULT_MAX = 8000;
+// Room for the Assistant's UI blocks (lists, tables) besides the prose.
+export const RESULT_MAX = 16000;
 
 /* ---------------------------------------------------------------- notifier */
 

@@ -306,6 +306,8 @@ function buildPrompt(c) {
 
 /** A message typed in the assistant chat of the user's Zentico Dashboard (/dashboard). */
 function buildDashboardPrompt(c) {
+  // From the Assistant (/assistant): the server writes the whole prompt (answer format included).
+  if (typeof c.prompt === "string" && c.prompt.trim()) return c.prompt;
   const tz = c.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   let now;
   try {
@@ -359,6 +361,12 @@ const DASHBOARD_PROMPT =
 if (!/^[\w .,:;'-]+$/.test(DASHBOARD_PROMPT)) throw new Error("DASHBOARD_PROMPT must stay cmd.exe-safe");
 
 // Single line, cmd.exe-safe (see SAY_PROMPT).
+const ASSISTANT_PROMPT =
+  "This request comes from the Zentico Assistant chat. Follow the answer format described in the request, " +
+  "in the language of the request. Do not add a SAY line.";
+if (!/^[\w .,:;'-]+$/.test(ASSISTANT_PROMPT)) throw new Error("ASSISTANT_PROMPT must stay cmd.exe-safe");
+
+// Single line, cmd.exe-safe (see SAY_PROMPT).
 const CHAT_PROMPT =
   "This request comes from Zentico Chat. Your final answer is posted as a chat message in the conversation where you were asked, " +
   "visible to everyone in it, so write it for them: concise, in the language of the request. Do not add a SAY line.";
@@ -383,6 +391,7 @@ if (!/^[\w .,:;'-]+$/.test(ASSIST_PROMPT)) throw new Error("ASSIST_PROMPT must s
 
 /** The output rules for a command: Claude Code gets them as a system prompt, other agents before the prompt. */
 export function systemFor(c) {
+  if (c.source === "dashboard" && typeof c.prompt === "string" && c.prompt.trim()) return ASSISTANT_PROMPT;
   return c.source === "dashboard" ? DASHBOARD_PROMPT : c.source === "chat" ? CHAT_PROMPT : c.source === "assist" ? ASSIST_PROMPT : SAY_PROMPT;
 }
 

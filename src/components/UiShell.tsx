@@ -28,6 +28,7 @@ export const openCustomize = (prefill = "") => window.dispatchEvent(new CustomEv
 export type UiActionEvent = { action: "claude" | "edit" | "gallery" } | { action: "mod"; mod: string; command: string };
 
 const APP_HREF: Record<string, string> = {
+  assistant: "/assistant",
   mail: "/mail",
   calendar: "/calendar",
   chat: "/chat",

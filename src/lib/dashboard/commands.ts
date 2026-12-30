@@ -3,6 +3,7 @@
 // DASHBOARD_ROOM. Server-only.
 import { CHAT_TEXT_MAX } from "@/app/(apps)/widgets/model";
 import { DASHBOARD_ROOM } from "@/app/(apps)/meet/shared";
+import { ASSISTANT_APP, buildAssistantPrompt } from "../assistant/prompt";
 import { agentNameFor, enqueueCommand, type CommandRow } from "../mcp/agent";
 import type { Session } from "../session";
 import { formatErrors, summarizeUi, UI_FOLDER } from "../ui/schema";
@@ -67,6 +68,8 @@ export type DashboardBridgeCommand = {
   where: ChatWhere | null;
   /** Earlier turns of the Dashboard chat, oldest first. */
   conversation: { at: string; user: string; claude: string | null; status: string }[];
+  /** Set for messages from the Assistant (/assistant): the whole prompt, built by the server. */
+  prompt?: string;
 };
 
 export function dashboardPayload(c: CommandRow, appUrl: string): DashboardBridgeCommand {
@@ -74,10 +77,17 @@ export function dashboardPayload(c: CommandRow, appUrl: string): DashboardBridge
   const ask = modAskOf(c.userEmail, c.id);
   const where = chatWhereOf(c.userEmail, c.id);
   const earlier = listTurns(c.userEmail, CONTEXT_TURNS + 1).filter((t) => t.commandId !== c.id).slice(-CONTEXT_TURNS);
+  const conversation = earlier.map((t) => ({
+    at: new Date(t.createdAt).toISOString(),
+    user: t.text.slice(0, 1000),
+    claude: t.result ? t.result.slice(0, 1500) : null,
+    status: t.status,
+  }));
+  const assistant = where?.app === ASSISTANT_APP;
   return {
     id: c.id,
     // The context travels in the text too, so bridges that don't know `where` still get it.
-    text: where ? `[Sent from the ${where.app} app (${where.path}) via "Customize with ${agentNameFor(c.userEmail, "en")}"; this is about customizing the workspace UI there]\n${c.text}` : c.text,
+    text: assistant ? c.text : where ? `[Sent from the ${where.app} app (${where.path}) via "Customize with ${agentNameFor(c.userEmail, "en")}"; this is about customizing the workspace UI there]\n${c.text}` : c.text,
     source: "dashboard",
     room: c.room,
     title: "Dashboard",
@@ -96,11 +106,18 @@ export function dashboardPayload(c: CommandRow, appUrl: string): DashboardBridge
     },
     mod: ask ? { id: ask.modId, name: ask.modName } : null,
     where,
-    conversation: earlier.map((t) => ({
-      at: new Date(t.createdAt).toISOString(),
-      user: t.text.slice(0, 1000),
-      claude: t.result ? t.result.slice(0, 1500) : null,
-      status: t.status,
-    })),
+    conversation,
+    ...(assistant
+      ? {
+          prompt: buildAssistantPrompt({
+            name: c.userName || c.userEmail,
+            email: c.userEmail,
+            text: c.text,
+            timeZone: c.timeZone,
+            appUrl,
+            conversation,
+          }),
+        }
+      : {}),
   };
 }

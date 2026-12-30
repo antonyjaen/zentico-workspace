@@ -1,0 +1,37 @@
+{
+  "apps": { "assistant": "Assistant" },
+  "assistant": {
+    "title": "Assistant",
+    "hello": "What can I help with?",
+    "intro": "Your assistant works with your mail, calendar, Drive, documents, designs, chat, tasks and meetings.",
+    "setupIntro": "Connect your assistant to start: add your MiniMax key or turn on the bridge.",
+    "setupCta": "Set up the assistant",
+    "placeholder": "Ask {agent} anything…",
+    "send": "Send",
+    "stop": "Stop",
+    "working": "Working…",
+    "waiting": "Waiting for the assistant…",
+    "needsConfirmation": "Waiting for your confirmation",
+    "wantsTo": "Wants to: {action}",
+    "approve": "Approve",
+    "reject": "Reject",
+    "cancelled": "Cancelled.",
+    "failed": "It couldn't finish.",
+    "expired": "That confirmation has expired.",
+    "sendFailed": "Couldn't send. Try again.",
+    "needSetup": "Connect your assistant first in Settings → Integrations.",
+    "footer": "Actions that send, create or delete something ask for your confirmation.",
+    "newChat": "New chat",
+    "clearConfirm": "Delete this chat?",
+    "clear": "Delete",
+    "keep": "Cancel",
+    "suggest": {
+      "mail": { "title": "Mail", "prompt": "Summarize the important emails I haven't read" },
+      "calendar": { "title": "Calendar", "prompt": "What's on my calendar this week?" },
+      "tasks": { "title": "Tasks", "prompt": "Which tasks are pending and which are due soon?" },
+      "drive": { "title": "Drive", "prompt": "Show me the documents I worked on recently" },
+      "design": { "title": "Design", "prompt": "Design a business card for Zentico" },
+      "meetings": { "title": "Meetings", "prompt": "Summarize my last meeting and its tasks" }
+    }
+  }
+}

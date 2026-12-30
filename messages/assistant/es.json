@@ -1,0 +1,37 @@
+{
+  "apps": { "assistant": "Asistente" },
+  "assistant": {
+    "title": "Asistente",
+    "hello": "¿En qué te ayudo?",
+    "intro": "Tu asistente trabaja con tu correo, calendario, Drive, documentos, diseños, chat, tareas y reuniones.",
+    "setupIntro": "Conecta tu asistente para empezar: añade tu clave de MiniMax o activa el bridge.",
+    "setupCta": "Configurar el asistente",
+    "placeholder": "Pregunta o pide algo a {agent}…",
+    "send": "Enviar",
+    "stop": "Detener",
+    "working": "Trabajando…",
+    "waiting": "Esperando al asistente…",
+    "needsConfirmation": "Esperando tu confirmación",
+    "wantsTo": "Quiere: {action}",
+    "approve": "Aprobar",
+    "reject": "Rechazar",
+    "cancelled": "Cancelado.",
+    "failed": "No se pudo completar.",
+    "expired": "Esa confirmación ya caducó.",
+    "sendFailed": "No se pudo enviar. Inténtalo de nuevo.",
+    "needSetup": "Primero conecta tu asistente en Ajustes → Integraciones.",
+    "footer": "Las acciones que envían, crean o borran algo te piden confirmación.",
+    "newChat": "Nueva conversación",
+    "clearConfirm": "¿Borrar esta conversación?",
+    "clear": "Borrar",
+    "keep": "Cancelar",
+    "suggest": {
+      "mail": { "title": "Correo", "prompt": "Resume los correos importantes que no he leído" },
+      "calendar": { "title": "Calendario", "prompt": "¿Qué tengo esta semana en el calendario?" },
+      "tasks": { "title": "Tareas", "prompt": "¿Qué tareas tengo pendientes y cuáles vencen pronto?" },
+      "drive": { "title": "Drive", "prompt": "Muéstrame los documentos que he tocado últimamente" },
+      "design": { "title": "Diseño", "prompt": "Diseña una tarjeta de presentación para Zentico" },
+      "meetings": { "title": "Reuniones", "prompt": "Resume mi última reunión y sus tareas" }
+    }
+  }
+}
