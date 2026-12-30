@@ -1,0 +1,36 @@
+--- a/src/views/WorkspaceView.vue
++++ b/src/views/WorkspaceView.vue
+@@ -41,6 +41,7 @@
+   activeTab,
+   createHomeTab,
+   ensureHomeTab,
++  closeTab,
+   createDocumentTab,
+   createTab,
+   getActiveStore,
+@@ -267,6 +268,7 @@
+ 
+ let stopWebMCP: (() => void) | undefined
+ let stopEmbedderBridge: (() => void) | undefined
++let embeddedStore: Awaited<ReturnType<typeof openFileInNewTab>> | undefined
+ let unmounted = false
+ 
+ onMounted(async () => {
+@@ -301,7 +303,16 @@
+     const embedder = readEmbedderOrigin(window.location.search)
+     if (embedder && window.parent !== window && !unmounted) {
+       stopEmbedderBridge = startEmbedderBridge(embedder, window, {
+-        open: openFileInNewTab,
++        // The page reopens its file when it changes elsewhere: show the new copy in place of the
++        // one it handed before rather than piling up tabs.
++        open: async (file) => {
++          const previous = embeddedStore
++          const store = await openFileInNewTab(file)
++          embeddedStore = store
++          const tab = previous && previous !== store ? getTabForStore(previous) : undefined
++          if (tab) void closeTab(tab.id, 'discard')
++          return store
++        },
+         isOpen: (store) => getTabForStore(store) !== undefined
+       })
+     }

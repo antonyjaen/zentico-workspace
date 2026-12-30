@@ -15,6 +15,10 @@ COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
 RUN curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
 RUN git clone --depth 1 --branch "$OPENPENCIL_REF" https://github.com/open-pencil/open-pencil.git /src
 WORKDIR /src
+# Embedded, the editor opens each file the page hands it in a new tab; the workspace hands it the
+# file again whenever the agent changes it, so replace the previous tab instead.
+COPY embed-replace.patch /tmp/embed-replace.patch
+RUN git apply /tmp/embed-replace.patch
 RUN bun install
 # `bun run build` also lints; the packages + the Vite app are what the editor needs.
 RUN bun run build:packages && bunx vite build
