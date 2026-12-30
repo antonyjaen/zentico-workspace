@@ -50,6 +50,7 @@ function Section({ title, hint, children, className = "" }: { title: string; hin
 
 function Trend({ points, t }: { points: DayPoint[]; t: T }) {
   const max = Math.max(1, ...points.map((p) => Math.max(p.created, p.done)));
+  if (points.every((p) => !p.created && !p.done)) return <p className="grid h-40 place-items-center text-[13px] text-ink-mute">{t("trendEmpty")}</p>;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex h-40 items-end gap-1.5" role="img" aria-label={t("trendHint")}>

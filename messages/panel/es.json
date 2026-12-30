@@ -22,6 +22,7 @@
     "trendHint": "Creadas y completadas, últimos 14 días",
     "trendCreated": "Creadas",
     "trendDone": "Completadas",
+    "trendEmpty": "Sin tareas creadas ni completadas en los últimos 14 días.",
     "projectsTitle": "Proyectos",
     "projectsHint": "Los equipos de Chat y sus tareas",
     "projectMembers": "{count, plural, one {# miembro} other {# miembros}}",
