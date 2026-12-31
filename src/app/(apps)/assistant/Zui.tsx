@@ -3,10 +3,10 @@
 // Generative UI for the Assistant's answers: markdown with ```zui blocks (one JSON object each, see
 // lib/assistant/prompt.ts). Blocks are data, never markup: every field is checked and drawn with
 // our own components; links must be workspace paths or https; anything malformed shows as text.
-import { AlertTriangle, CalendarDays, CheckCircle2, ChevronRight, Info, OctagonAlert, Sparkles } from "lucide-react";
-import { useLocale } from "next-intl";
+import { AlertTriangle, CalendarDays, Check, CheckCircle2, ChevronRight, Copy, Eye, Info, KeyRound, OctagonAlert, Sparkles } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { renderMarkdown } from "@/app/(apps)/docs/md/[fileId]/markdown";
 
 const MAX_ITEMS = 50;
@@ -277,6 +277,62 @@ function Actions({ b, onAction }: { b: Record<string, unknown>; onAction?: (prom
   );
 }
 
+/** A temporary password from the admin tools: revealed once, on click, to the admin who asked. */
+function Secret({ b }: { b: Record<string, unknown> }) {
+  const t = useTranslations("assistant.secret");
+  const id = str(b.id, 40);
+  const [state, setState] = useState<{ kind: "idle" | "loading" | "gone" } | { kind: "shown"; secret: string }>({ kind: "idle" });
+  const [copied, setCopied] = useState(false);
+  if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+  const reveal = async () => {
+    setState({ kind: "loading" });
+    const res = await fetch(`/api/admin/secrets/${id}`, { method: "POST" }).catch(() => null);
+    if (!res?.ok) return setState({ kind: "gone" });
+    const { secret } = (await res.json()) as { secret: string };
+    setState({ kind: "shown", secret });
+  };
+  return (
+    <div className={`${CARD} flex flex-col gap-2 p-3.5`}>
+      <p className="flex items-center gap-2 text-[13.5px] font-medium text-ink">
+        <KeyRound size={15} aria-hidden className="text-ink-soft" />
+        {str(b.label, 200) || t("label")}
+      </p>
+      {state.kind === "shown" ? (
+        <>
+          <div className="flex items-center gap-2">
+            <code className="min-w-0 flex-1 rounded-md bg-sheet-muted px-3 py-2 font-mono text-[15px] tracking-wide break-all text-ink select-all">{state.secret}</code>
+            <button
+              type="button"
+              onClick={() => void navigator.clipboard.writeText(state.secret).then(() => setCopied(true))}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-line text-ink-soft hover:bg-hover hover:text-ink"
+              aria-label={t("copy")}
+              title={t("copy")}
+            >
+              {copied ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}
+            </button>
+          </div>
+          <p className="text-[12.5px] text-ink-mute">{t("shownHint")}</p>
+        </>
+      ) : state.kind === "gone" ? (
+        <p className="text-[12.5px] text-ink-mute">{t("gone")}</p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            disabled={state.kind === "loading"}
+            onClick={() => void reveal()}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-ink hover:bg-primary-hover disabled:opacity-60"
+          >
+            <Eye size={14} aria-hidden />
+            {t("reveal")}
+          </button>
+          <span className="text-[12.5px] text-ink-mute">{t("once")}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Block({ b, onAction }: { b: Record<string, unknown>; onAction?: (prompt: string) => void }) {
   switch (b.type) {
     case "stats":
@@ -295,6 +351,8 @@ function Block({ b, onAction }: { b: Record<string, unknown>; onAction?: (prompt
       return <Callout b={b} />;
     case "actions":
       return <Actions b={b} onAction={onAction} />;
+    case "secret":
+      return <Secret b={b} />;
     default:
       return null;
   }

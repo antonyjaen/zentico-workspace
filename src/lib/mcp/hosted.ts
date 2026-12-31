@@ -29,6 +29,7 @@ import { activeTokenById, writeAudit, type TokenRow } from "./db";
 import { listExtTools } from "./ext-tools";
 import { noteUse, ReauthError, sessionForToken } from "./tokens";
 import { listTools, runTool } from "./tools";
+import { isAdmin } from "../security/store";
 
 const BASE_URL = "https://api.minimax.io/anthropic";
 const MODEL = () => process.env.HOSTED_AGENT_MODEL?.trim() || "MiniMax-M3";
@@ -100,7 +101,7 @@ function localMcp(row: TokenRow, commandId: string): Mcp {
     async init() {},
     async listTools() {
       const ext = await listExtTools(row.userSub, row.scope).catch(() => []);
-      return [...listTools(row.scope, connectedProviders(row.userSub)), ...ext] as ToolDef[];
+      return [...listTools(row.scope, connectedProviders(row.userSub), isAdmin(row.userEmail)), ...ext] as ToolDef[];
     },
     async callTool(name, args) {
       let text: string;
@@ -154,7 +155,7 @@ async function runCommand(c: CommandRow, row: TokenRow): Promise<void> {
     const ctx = bridge.makeContext(payload, "", { mcpUrl: "", token: "" });
     const mcp = localMcp(row, c.id);
     const prefixes =
-      payload.source === "assist" ? ["meeting_"] : payload.source === "dashboard" ? [...TOOL_PREFIXES, "ui_", "dashboard_"] : TOOL_PREFIXES;
+      payload.source === "assist" ? ["meeting_"] : payload.source === "dashboard" ? [...TOOL_PREFIXES, "ui_", "dashboard_", "admin_"] : TOOL_PREFIXES;
     const tools = bridge.pickTools(await mcp.listTools(), prefixes);
     const key = await apiKeyFor(email);
     if (!key) {

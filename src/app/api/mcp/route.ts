@@ -15,6 +15,7 @@ import { noteUse, RATE_LIMIT, rateLimit, ReauthError, sessionForToken, verifyTok
 import { listTools, runTool } from "@/lib/mcp/tools";
 import { connectedProviders } from "@/lib/connect/store";
 import { listExtTools } from "@/lib/mcp/ext-tools";
+import { isAdmin } from "@/lib/security/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -62,7 +63,7 @@ function buildServer(row: TokenRow, commandId: string | null): Server {
   );
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: [...listTools(row.scope, connectedProviders(row.userSub)), ...(await listExtTools(row.userSub, row.scope).catch(() => []))],
+    tools: [...listTools(row.scope, connectedProviders(row.userSub), isAdmin(row.userEmail)), ...(await listExtTools(row.userSub, row.scope).catch(() => []))],
   }));
 
   server.setRequestHandler(CallToolRequestSchema, async (request) => {

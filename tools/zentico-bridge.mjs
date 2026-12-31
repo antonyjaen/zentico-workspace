@@ -1104,7 +1104,7 @@ async function runApi(ctx, state, progress) {
   try {
     await mcp.init(signal);
     // Stage updates only need the meeting tools (fewer tools: cheaper and easier for small models).
-    const prefixes = ctx.source === "assist" ? ["meeting_"] : ctx.source === "dashboard" ? [...c.toolPrefixes, "ui_", "dashboard_"] : c.toolPrefixes;
+    const prefixes = ctx.source === "assist" ? ["meeting_"] : ctx.source === "dashboard" ? [...c.toolPrefixes, "ui_", "dashboard_", "admin_"] : c.toolPrefixes;
     const tools = pickTools(await mcp.listTools(signal), prefixes);
     const loop = c.agent === "anthropic" ? anthropicLoop : openAiLoop;
     const text = await loop({

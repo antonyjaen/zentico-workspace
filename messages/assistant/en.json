@@ -77,6 +77,14 @@
       "week": "Previous 7 days",
       "month": "Previous 30 days",
       "older": "Older"
+    },
+    "secret": {
+      "label": "Temporary password",
+      "reveal": "Show password",
+      "once": "It can be shown once, within 24 hours.",
+      "copy": "Copy",
+      "shownHint": "Copy it now: it won't be shown again. Share it privately and ask them to change it after signing in.",
+      "gone": "This password was already shown or has expired. Ask for a new one if needed."
     }
   }
 }

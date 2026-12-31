@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { ADMIN_ACTIONS, audit as auditAdmin, setRule, type AdminAction } from "@/lib/admin/store";
 import { cookies } from "next/headers";
 import { getSession, getSessionForSetup } from "@/lib/auth";
 import { seal, unseal } from "@/lib/crypto";
@@ -241,6 +242,20 @@ export async function setSessionLifetimeAction(hours: unknown): Promise<Result> 
   if (!Number.isInteger(h) || h < 0 || h * HOUR_MS > SESSION_MAX_LIMIT_MS) return { ok: false, error: "invalid" };
   setSessionMax(h * HOUR_MS, admin.email);
   console.info(`[security] session lifetime set to ${h ? `${h}h` : "no limit"} by ${admin.email}`);
+  revalidatePath("/settings/security");
+  return { ok: true };
+}
+
+/* ------------------------------------------------------ agent admin rules (per domain) */
+
+/** Whether the agent's admin action waits for the admin's Approve ("ask") or runs directly ("auto"). */
+export async function setAdminRuleAction(action: unknown, mode: unknown): Promise<Result> {
+  const admin = await requireAdmin();
+  if (!admin) return { ok: false, error: "forbidden" };
+  if (!(ADMIN_ACTIONS as readonly unknown[]).includes(action) || (mode !== "ask" && mode !== "auto")) return { ok: false, error: "invalid" };
+  const domain = admin.email.slice(admin.email.lastIndexOf("@") + 1).toLowerCase();
+  setRule(domain, action as AdminAction, mode, admin.email);
+  auditAdmin({ actor: admin.email, domain, action: "rule_change", target: String(action), detail: mode, ok: true });
   revalidatePath("/settings/security");
   return { ok: true };
 }

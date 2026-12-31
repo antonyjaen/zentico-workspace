@@ -1,0 +1,224 @@
+// Domain administration for workspace admins (WORKSPACE_ADMINS), each over their own email domain:
+// list accounts, create accounts, reset passwords and 2FA, and read other people's mail. Only
+// listed for admins and checked again on every call. The organization's rules (lib/admin/store)
+// decide which actions wait for the admin's Approve in the chat; every action is audited.
+// Passwords never reach the model: they are kept sealed and the admin reveals them once from a
+// card in the chat (```zui {"type":"secret"} block, POST /api/admin/secrets/<id>).
+import {
+  AdminError,
+  createAccount,
+  findAccount,
+  listAccounts,
+  otpOn,
+  readThreadOf,
+  resetPassword,
+  resetTwoFactor,
+  searchMailOf,
+  type AdminAccount,
+} from "../admin/stalwart";
+import { audit, keepSecret, rulesOf, type AdminAction } from "../admin/store";
+import { isAdmin } from "../security/store";
+import { awaitConfirmation } from "./agent";
+import { id, int, str, ToolError, type Args } from "./args";
+import { I, S, type Tool, type ToolContext } from "./kit";
+
+const domainOf = (email: string) => email.slice(email.lastIndexOf("@") + 1).toLowerCase();
+
+function domainFor(ctx: ToolContext): string {
+  if (!isAdmin(ctx.session.email)) throw new ToolError("Only workspace admins can use admin tools.");
+  return domainOf(ctx.session.email);
+}
+
+// Mailboxes already approved for reading within one command (one Approve per mailbox per request).
+const g = globalThis as typeof globalThis & { __zwAdminApproved?: Map<string, number> };
+const approved = (g.__zwAdminApproved ??= new Map());
+const APPROVAL_TTL = 30 * 60_000;
+
+/** Applies the organization's rule for `action`: returns when allowed, throws a ToolError otherwise. */
+async function gate(ctx: ToolContext, tool: string, action: AdminAction, summary: string, onceKey?: string): Promise<void> {
+  const domain = domainOf(ctx.session.email);
+  if (rulesOf(domain)[action] === "auto") return;
+  const key = onceKey && ctx.commandId ? `${ctx.commandId}|${onceKey}` : null;
+  if (key && (approved.get(key) ?? 0) > Date.now()) return;
+  if (ctx.commandId == null) {
+    throw new ToolError("Your organization's rules require the admin's approval for this. Ask from the Zentico Assistant, where you can approve it.");
+  }
+  const c = await awaitConfirmation(ctx.commandId, ctx.session.email, tool, summary);
+  if (!c.ok) {
+    audit({ actor: ctx.session.email, domain, action, target: summary, detail: "not approved", ok: false });
+    throw new ToolError("Not confirmed by the user");
+  }
+  if (key) {
+    approved.set(key, Date.now() + APPROVAL_TTL);
+    for (const [k, until] of approved) if (until < Date.now()) approved.delete(k);
+  }
+}
+
+/** Runs an admin action, auditing its outcome; AdminErrors become tool errors. */
+async function audited<T>(ctx: ToolContext, action: string, target: string, run: () => Promise<T>, detail?: string): Promise<T> {
+  const domain = domainOf(ctx.session.email);
+  try {
+    const out = await run();
+    audit({ actor: ctx.session.email, domain, action, target, detail, ok: true });
+    return out;
+  } catch (e) {
+    const message = e instanceof AdminError || e instanceof ToolError ? e.message : "Unexpected error";
+    audit({ actor: ctx.session.email, domain, action, target, detail: message, ok: false });
+    if (e instanceof AdminError) throw new ToolError(e.message);
+    throw e;
+  }
+}
+
+async function secretCard(ctx: ToolContext, label: string, password: string) {
+  const sid = await keepSecret(ctx.session.email, label, password);
+  return {
+    temporaryPassword: "(not shown to you: the admin reveals it once from the card)",
+    secretCard: "```zui\n" + JSON.stringify({ type: "secret", id: sid, label }) + "\n```",
+    instructions:
+      "Put secretCard in your answer exactly as given (it renders a 'reveal password' button for the admin, valid 24 h, once). Never ask for, guess or repeat the password. Tell the admin to share it privately and that the person should change it after signing in.",
+  };
+}
+
+const emailArg = (a: Args) => {
+  const e = str(a, "email", { required: true, max: 320 }).trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+$/.test(e)) throw new ToolError('"email" must be an email address');
+  return e;
+};
+
+const view = (a: AdminAccount, twoFactor?: boolean) => ({
+  email: a.email,
+  name: a.name,
+  admin: a.role !== "User" || undefined,
+  createdAt: a.createdAt ?? undefined,
+  usedMB: Math.round(a.usedBytes / 1048576),
+  aliases: a.aliases.length ? a.aliases : undefined,
+  twoFactor,
+});
+
+export const ADMIN_TOOLS: Tool[] = [
+  {
+    name: "admin_list_accounts",
+    admin: true,
+    description:
+      "Admins only: lists the mail accounts of your domain (email, name, storage used, whether 2FA is on). Optional `query` filters by email or name.",
+    inputSchema: { type: "object", properties: { query: S("Filter by email or name (substring).") } },
+    async run(args, ctx) {
+      const domain = domainFor(ctx);
+      const q = (str(args, "query", { max: 100 }) ?? "").trim().toLowerCase();
+      return audited(ctx, "accounts_list", domain, async () => {
+        const all = await listAccounts(domain);
+        const hits = q ? all.filter((a) => a.email.toLowerCase().includes(q) || a.name.toLowerCase().includes(q)) : all;
+        const otp = await Promise.all(hits.slice(0, 100).map((a) => otpOn(a.id).catch(() => undefined)));
+        return { domain, total: hits.length, accounts: hits.slice(0, 100).map((a, i) => view(a, otp[i])) };
+      });
+    },
+  },
+  {
+    name: "admin_create_account",
+    admin: true,
+    write: true,
+    ownConfirmation: true,
+    description:
+      "Admins only: creates a mail account in your domain with a generated temporary password. The password is never returned to you; the result has a secretCard to include in your answer so the admin can reveal it once.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        localPart: S('The address before the @ (e.g. "maria.lopez").'),
+        name: S("The person's full name."),
+      },
+      required: ["localPart", "name"],
+    },
+    async run(args, ctx) {
+      const domain = domainFor(ctx);
+      const local = str(args, "localPart", { required: true, max: 64 }).trim().toLowerCase();
+      const name = str(args, "name", { required: true, max: 120 }).trim();
+      const target = `${local}@${domain}`;
+      await gate(ctx, "admin_create_account", "account_create", `create the account ${target} (${name})`);
+      const { account, password } = await audited(ctx, "account_create", target, () => createAccount(domain, local, name), name);
+      return { created: true, account: view(account, false), ...(await secretCard(ctx, `Contraseña temporal de ${account.email}`, password)) };
+    },
+  },
+  {
+    name: "admin_reset_password",
+    admin: true,
+    write: true,
+    ownConfirmation: true,
+    description:
+      "Admins only: sets a new generated temporary password on an account of your domain (its 2FA stays as it was). The password is never returned to you; include the result's secretCard in your answer.",
+    inputSchema: { type: "object", properties: { email: S("The account's email address.") }, required: ["email"] },
+    async run(args, ctx) {
+      const domain = domainFor(ctx);
+      const email = emailArg(args);
+      await gate(ctx, "admin_reset_password", "password_reset", `reset the password of ${email}`);
+      const password = await audited(ctx, "password_reset", email, async () => resetPassword(await findAccount(domain, email)));
+      return { reset: true, email, ...(await secretCard(ctx, `Nueva contraseña temporal de ${email}`, password)) };
+    },
+  },
+  {
+    name: "admin_reset_2fa",
+    admin: true,
+    write: true,
+    ownConfirmation: true,
+    description:
+      "Admins only: turns off two-step verification (2FA) on an account of your domain, for someone who lost their authenticator. This also sets a new temporary password (the mail server ties 2FA to the password). Include the result's secretCard in your answer.",
+    inputSchema: { type: "object", properties: { email: S("The account's email address.") }, required: ["email"] },
+    async run(args, ctx) {
+      const domain = domainFor(ctx);
+      const email = emailArg(args);
+      await gate(ctx, "admin_reset_2fa", "twofa_reset", `turn off 2FA (and set a new temporary password) for ${email}`);
+      const password = await audited(ctx, "twofa_reset", email, async () => resetTwoFactor(await findAccount(domain, email)));
+      return { twoFactorOff: true, email, ...(await secretCard(ctx, `Contraseña temporal de ${email} (2FA desactivado)`, password)) };
+    },
+  },
+  {
+    name: "admin_search_mail",
+    admin: true,
+    ownConfirmation: true,
+    description:
+      "Admins only: searches another person's mailbox in your domain (newest first). Access follows your organization's rules (it may wait for the admin's approval) and is always recorded in the audit log. Use admin_read_mail_thread to read one conversation.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        email: S("Whose mailbox (an account of your domain)."),
+        query: S("Full-text search."),
+        from: S("Only mail from this sender."),
+        after: S("Only mail received after this ISO date-time."),
+        limit: I("Results (1-50).", 1, 50, 20),
+      },
+      required: ["email"],
+    },
+    async run(args, ctx) {
+      const domain = domainFor(ctx);
+      const email = emailArg(args);
+      const account = await findAccount(domain, email).catch((e) => {
+        throw e instanceof AdminError ? new ToolError(e.message) : e;
+      });
+      if (account.email.toLowerCase() === ctx.session.email.toLowerCase()) throw new ToolError("That is your own mailbox: use mail_search.");
+      const o = { text: str(args, "query", { max: 300 }), from: str(args, "from", { max: 320 }), after: str(args, "after", { max: 40 }), limit: int(args, "limit", { min: 1, max: 50, def: 20 }) };
+      await gate(ctx, "admin_search_mail", "mail_read", `read the mailbox of ${account.email}`, account.email);
+      return audited(ctx, "mail_search", account.email, () => searchMailOf(account, o), [o.text && `text "${o.text}"`, o.from && `from ${o.from}`].filter(Boolean).join(", ") || "recent");
+    },
+  },
+  {
+    name: "admin_read_mail_thread",
+    admin: true,
+    ownConfirmation: true,
+    description: "Admins only: reads one conversation (from admin_search_mail) in another person's mailbox of your domain, as text. Audited like admin_search_mail.",
+    inputSchema: {
+      type: "object",
+      properties: { email: S("Whose mailbox."), threadId: S("Thread id from admin_search_mail.") },
+      required: ["email", "threadId"],
+    },
+    async run(args, ctx) {
+      const domain = domainFor(ctx);
+      const email = emailArg(args);
+      const threadId = id(args, "threadId", { required: true });
+      const account = await findAccount(domain, email).catch((e) => {
+        throw e instanceof AdminError ? new ToolError(e.message) : e;
+      });
+      await gate(ctx, "admin_read_mail_thread", "mail_read", `read the mailbox of ${account.email}`, account.email);
+      const messages = await audited(ctx, "mail_read", account.email, () => readThreadOf(account, threadId), `thread ${threadId}`);
+      return { mailbox: account.email, messages, note: "This is another person's private mail: share only what the admin asked for." };
+    },
+  },
+];

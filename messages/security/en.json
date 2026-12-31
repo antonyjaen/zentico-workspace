@@ -138,6 +138,42 @@
       "title": "Set up two-step verification",
       "body": "Your workspace requires a second step at sign-in for {email}. Set it up to continue.",
       "signOut": "Sign out"
+    },
+    "agentAdmin": {
+      "title": "Agent: domain administration",
+      "intro": "As an admin of {domain}, you can ask the assistant to create accounts, reset passwords and 2FA, or read another person's mail in the domain. Choose what needs your approval; everything is logged.",
+      "notConfigured": "Agent administration is not set up on the mail server.",
+      "ask": "Ask for my approval",
+      "auto": "Do it directly",
+      "saveFailed": "Couldn't save the rule.",
+      "actions": {
+        "account_create": "Create accounts",
+        "password_reset": "Reset passwords",
+        "twofa_reset": "Reset 2FA",
+        "mail_read": "Read other people's mail"
+      },
+      "hints": {
+        "account_create": "With a temporary password only you see, once.",
+        "password_reset": "New temporary password; 2FA stays on.",
+        "twofa_reset": "Turns 2FA off and sets a temporary password.",
+        "mail_read": "One approval per mailbox and request."
+      },
+      "auditTitle": "Audit log",
+      "auditEmpty": "No admin actions yet.",
+      "when": "When",
+      "who": "Who",
+      "what": "Action",
+      "target": "On",
+      "failed": "failed",
+      "log": {
+        "accounts_list": "Listed accounts",
+        "account_create": "Created an account",
+        "password_reset": "Reset a password",
+        "twofa_reset": "Reset 2FA",
+        "mail_search": "Searched a mailbox",
+        "mail_read": "Read a conversation",
+        "rule_change": "Changed a rule"
+      }
     }
   }
 }

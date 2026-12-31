@@ -138,6 +138,43 @@
       "title": "Configura la verificación en dos pasos",
       "body": "Tu espacio de trabajo exige un segundo paso al iniciar sesión con {email}. Configúralo para continuar.",
       "signOut": "Cerrar sesión"
+    },
+    "agentAdmin": {
+      "title": "Agente: administración del dominio",
+      "intro": "Como admin de {domain}, puedes pedir al asistente que cree cuentas, restablezca contraseñas y 2FA, o lea el correo de otra persona del dominio. Elige qué necesita tu aprobación; todo queda registrado.",
+      "notConfigured": "La administración por el agente no está configurada en el servidor de correo.",
+      "ask": "Pedir mi aprobación",
+      "auto": "Hacerlo directamente",
+      "saveFailed": "No se pudo guardar la regla.",
+      "actions": {
+        "account_create": "Crear cuentas",
+        "password_reset": "Restablecer contraseñas",
+        "twofa_reset": "Restablecer 2FA",
+        "mail_read": "Leer el correo de otros"
+      },
+      "hints": {
+        "account_create": "Con una contraseña temporal que solo tú ves, una vez.",
+        "password_reset": "Nueva contraseña temporal; el 2FA se mantiene.",
+        "twofa_reset": "Desactiva el 2FA y pone una contraseña temporal.",
+        "mail_read": "Una aprobación por buzón y petición."
+      },
+      "auditTitle": "Registro de auditoría",
+      "auditEmpty": "Todavía no hay acciones de administración.",
+      "when": "Cuándo",
+      "who": "Quién",
+      "what": "Acción",
+      "target": "Sobre",
+      "failed": "falló",
+      "log": {
+        "accounts_list": "Listó cuentas",
+        "account_create": "Creó una cuenta",
+        "password_reset": "Restableció la contraseña",
+        "twofa_reset": "Restableció el 2FA",
+        "mail_search": "Buscó en un buzón",
+        "mail_read": "Leyó una conversación",
+        "mail_read_denied": "Lectura no aprobada",
+        "rule_change": "Cambió una regla"
+      }
     }
   }
 }

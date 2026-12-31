@@ -14,6 +14,7 @@ import { isExtToolName, runExtTool } from "./ext-tools";
 import type { Scope } from "./db";
 import { DESIGN_TOOLS } from "./design-tools";
 import { DRIVE_TOOLS } from "./drive-tools";
+import { ADMIN_TOOLS } from "./admin-tools";
 import { appUrl, iso, type Tool } from "./kit";
 import { MAIL_TOOLS } from "./mail-tools";
 import { MEETING_STAGE_TOOLS } from "./meeting-tools";
@@ -21,6 +22,7 @@ import { PEOPLE_TOOLS } from "./people-tools";
 import { TASK_TOOLS } from "./task-tools";
 import { UI_TOOLS } from "./ui-tools";
 import { connectedProviders } from "../connect/store";
+import { isAdmin } from "../security/store";
 import type { ProviderId } from "../connect/providers";
 
 export type { ToolContext } from "./kit";
@@ -53,6 +55,7 @@ const TOOLS: Tool[] = [
   ...DASHBOARD_TOOLS,
   ...CONNECT_TOOLS,
   ...UI_TOOLS,
+  ...ADMIN_TOOLS,
 ];
 
 /* ----------------------------------------------------------------- registry */
@@ -61,10 +64,10 @@ const BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
 
 /**
  * Tool listing for a token: write tools are only offered to read+write tokens, and connected-app
- * tools only for the providers its user has connected.
+ * tools only for the providers its user has connected, admin tools only for workspace admins.
  */
-export function listTools(scope: Scope, connected: ReadonlySet<ProviderId> = new Set()) {
-  return TOOLS.filter((t) => (scope === "write" || !t.write) && (!t.provider || connected.has(t.provider))).map((t) => ({
+export function listTools(scope: Scope, connected: ReadonlySet<ProviderId> = new Set(), admin = false) {
+  return TOOLS.filter((t) => (scope === "write" || !t.write) && (!t.provider || connected.has(t.provider)) && (!t.admin || admin)).map((t) => ({
     name: t.name,
     description: t.description,
     inputSchema: t.inputSchema,
@@ -257,6 +260,7 @@ export async function runTool(name: string, args: Args, ctx: ToolContext): Promi
   if (!BY_NAME.has(name) && isExtToolName(name)) return runExtTool(name, args ?? {}, ctx);
   const tool = BY_NAME.get(name);
   if (!tool) return { ok: false, error: `Unknown tool "${name}"` };
+  if (tool.admin && !isAdmin(ctx.session.email)) return { ok: false, error: `Unknown tool "${name}"` };
   if (tool.write && ctx.scope !== "write") {
     return { ok: false, error: "This token is read-only; create a read+write token in Settings → Integrations." };
   }
@@ -265,7 +269,7 @@ export async function runTool(name: string, args: Args, ctx: ToolContext): Promi
   }
   // Meeting / dashboard commands: reads run immediately, writes wait for the user's confirmation
   // (self-service tools such as dashboard edits only touch the user's own UI and don't).
-  if (tool.write && !tool.selfService && ctx.commandId != null) {
+  if (tool.write && !tool.selfService && !tool.ownConfirmation && ctx.commandId != null) {
     const confirmed = await awaitConfirmation(ctx.commandId, ctx.session.email, name, describeWrite(name, args ?? {}));
     if (!confirmed.ok) {
       return {

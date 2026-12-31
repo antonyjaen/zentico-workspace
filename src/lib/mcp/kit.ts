@@ -37,6 +37,10 @@ export type Tool = {
   openWorld?: boolean;
   /** Runs on the user's connected app (lib/connect): only listed when it is connected. */
   provider?: import("../connect/providers").ProviderId;
+  /** Workspace admins only (WORKSPACE_ADMINS): listed and runnable just for them. */
+  admin?: boolean;
+  /** Applies its own approval rules (see admin-tools), so the generic write confirmation is skipped. */
+  ownConfirmation?: boolean;
   run(args: Args, ctx: ToolContext): Promise<unknown>;
 };
 

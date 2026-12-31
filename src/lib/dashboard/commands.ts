@@ -5,6 +5,7 @@ import { CHAT_TEXT_MAX } from "@/app/(apps)/widgets/model";
 import { DASHBOARD_ROOM } from "@/app/(apps)/meet/shared";
 import { ASSISTANT_APP, buildAssistantPrompt } from "../assistant/prompt";
 import { agentNameFor, enqueueCommand, type CommandRow } from "../mcp/agent";
+import { isAdmin } from "../security/store";
 import type { Session } from "../session";
 import { formatErrors, summarizeUi, UI_FOLDER } from "../ui/schema";
 import { chatWhereOf, getUiState, modAskOf, recordChatWhere } from "../ui/store";
@@ -117,6 +118,7 @@ export function dashboardPayload(c: CommandRow, appUrl: string): DashboardBridge
             timeZone: c.timeZone,
             appUrl,
             conversation,
+            adminDomain: isAdmin(c.userEmail) ? c.userEmail.slice(c.userEmail.lastIndexOf("@") + 1).toLowerCase() : null,
           }),
         }
       : {}),

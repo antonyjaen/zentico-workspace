@@ -10,11 +10,14 @@ import {
   type PolicyView,
   TwoFactorCard,
 } from "@/components/security/SecurityPanels";
+import { adminConfigured } from "@/lib/admin/stalwart";
+import { listAudit, rulesOf } from "@/lib/admin/store";
 import { requireSession } from "@/lib/auth";
 import { unseal } from "@/lib/crypto";
 import { listAppPasswords, otpEnabled, StalwartError } from "@/lib/security/stalwart";
 import { getPolicy, HOUR_MS, isAdmin, listStatuses, recordStatus } from "@/lib/security/store";
 import { SECURITY_COOKIE, type SecurityGrant } from "@/lib/session";
+import { AdminAgentCard, type AdminAgentView } from "./AdminAgentCard";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +58,9 @@ export default async function SecuritySettingsPage({ searchParams }: { searchPar
     ? { required: policy.required, enforceAfter: policy.enforceAfter, sessionHours: Math.round(policy.sessionMaxMs / HOUR_MS), members: listStatuses() }
     : null;
 
+  const domain = session.email.slice(session.email.lastIndexOf("@") + 1).toLowerCase();
+  const agentAdmin: AdminAgentView | null = admin ? { domain, configured: adminConfigured(), rules: rulesOf(domain), audit: listAudit(domain, 100) } : null;
+
   return (
     <main className="sheet flex min-h-0 flex-1 flex-col">
       <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-3">
@@ -86,6 +92,7 @@ export default async function SecuritySettingsPage({ searchParams }: { searchPar
           </div>
           <AppPasswordsCard items={appPasswords} canManage={grantWorks && !!grant?.stepUp} />
           {admin && <PolicyCard policy={admin} />}
+          {agentAdmin && <AdminAgentCard view={agentAdmin} />}
         </div>
       </div>
     </main>
