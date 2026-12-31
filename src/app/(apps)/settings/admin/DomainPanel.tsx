@@ -43,7 +43,8 @@ export function DomainPanel({ domain, records, catchAll, subAddressing, addresse
   useEffect(check, [check]);
 
   const rows: (DnsRecord & { status?: DnsStatus; found?: string[] })[] = checks ?? records;
-  const problems = checks?.filter((c) => c.status === "missing" || c.status === "different").length ?? null;
+  // DANE is optional (and needs DNSSEC): it never counts as a problem.
+  const problems = checks?.filter((c) => categoryOf(c) !== "dane" && (c.status === "missing" || c.status === "different")).length ?? null;
 
   return (
     <div className="flex flex-col gap-8">
@@ -79,7 +80,7 @@ export function DomainPanel({ domain, records, catchAll, subAddressing, addresse
                   <span className="block text-[14px] text-ink">{t(`cat.${cat}`)}</span>
                   <span className="block text-[12.5px] text-ink-mute">{t(`catHint.${cat}`)}</span>
                 </span>
-                <CategoryBadge list={list} />
+                <CategoryBadge list={list} optional={cat === "dane"} />
               </summary>
               <div className="overflow-x-auto border-t border-line">
                 <table className="w-full min-w-[560px] text-left text-[12.5px]">
@@ -132,11 +133,11 @@ export function DomainPanel({ domain, records, catchAll, subAddressing, addresse
   );
 }
 
-function CategoryBadge({ list }: { list: { status?: DnsStatus }[] }) {
+function CategoryBadge({ list, optional }: { list: { status?: DnsStatus }[]; optional: boolean }) {
   const t = useTranslations("admin.domain");
   if (list.some((r) => !r.status)) return null;
   const bad = list.filter((r) => r.status === "missing" || r.status === "different").length;
-  if (bad) return <Badge tone="warn">{t("bad", { count: bad })}</Badge>;
+  if (bad) return <Badge tone={optional ? "muted" : "warn"}>{optional ? t("optional") : t("bad", { count: bad })}</Badge>;
   if (list.every((r) => r.status === "unknown")) return <Badge tone="muted">{t("st.unknown")}</Badge>;
   return <Badge tone="on">{t("st.ok")}</Badge>;
 }

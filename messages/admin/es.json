@@ -150,7 +150,8 @@
       "save": "Guardar",
       "plusTitle": "Subdirecciones (+)",
       "plusOn": "Activas: el correo a nombre+lo-que-sea@{domain} llega al buzón de nombre@{domain}. Útil para registrarse en servicios y filtrar.",
-      "plusOff": "Desactivadas."
+      "plusOff": "Desactivadas.",
+      "optional": "Opcional, sin configurar"
     }
   }
 }

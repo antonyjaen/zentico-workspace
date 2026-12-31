@@ -150,7 +150,8 @@
       "save": "Save",
       "plusTitle": "Sub-addresses (+)",
       "plusOn": "On: mail to name+anything@{domain} arrives in name@{domain}'s mailbox. Handy for signing up to services and filtering.",
-      "plusOff": "Off."
+      "plusOff": "Off.",
+      "optional": "Optional, not set up"
     }
   }
 }

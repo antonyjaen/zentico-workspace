@@ -52,7 +52,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </div>
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl px-5 py-6">
-          <nav aria-label={t("sections")} className="-mx-1 mb-6 flex gap-1 overflow-x-auto border-b border-line">
+          <nav aria-label={t("sections")} className="-mx-1 mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line">
             {TABS.map((k) => (
               <Link
                 key={k}
