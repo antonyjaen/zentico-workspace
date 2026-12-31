@@ -174,7 +174,23 @@
         "twofa_reset": "Reset 2FA",
         "mail_search": "Search a mailbox",
         "mail_read": "Read another mailbox",
-        "rule_change": "Change rule"
+        "rule_change": "Change rule",
+        "account_rename": "Rename account",
+        "account_quota": "Change storage",
+        "account_suspend": "Suspend account",
+        "account_resume": "Reactivate account",
+        "account_aliases": "Change aliases",
+        "account_delete": "Delete account",
+        "group_create": "Create group",
+        "group_rename": "Rename group",
+        "group_aliases": "Change group aliases",
+        "group_member_add": "Add to a group",
+        "group_member_remove": "Remove from a group",
+        "group_delete": "Delete group",
+        "list_create": "Create list",
+        "list_update": "Change list",
+        "list_delete": "Delete list",
+        "domain_catchall": "Change mail to unknown addresses"
       },
       "notApproved": "not approved"
     }

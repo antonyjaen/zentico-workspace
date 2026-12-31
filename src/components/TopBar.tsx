@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { listAccountsWithDelegated } from "@/lib/jmap";
 import { env } from "@/lib/env";
+import { isAdmin } from "@/lib/security/store";
 import type { Session } from "@/lib/session";
 import { AccountMenu } from "./AccountMenu";
 import { AppLauncher } from "./AppLauncher";
@@ -46,7 +47,7 @@ export async function TopBar({ session, query }: { session: Session; query?: str
         <ShellItem name="launcher">
           <AppLauncher />
         </ShellItem>
-        <AccountMenu accounts={accounts} accountUrl={`${env.issuer}/account/`} />
+        <AccountMenu accounts={accounts} accountUrl={`${env.issuer}/account/`} admin={isAdmin(session.email)} />
       </div>
     </header>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Blocks, Download, ExternalLink, Languages, LogOut, Plug, Search, ShieldCheck, UserPlus } from "lucide-react";
+import { Bell, Blocks, Building2, Download, ExternalLink, Languages, LogOut, Plug, Search, ShieldCheck, UserPlus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -39,10 +39,11 @@ function Avatar({ account, size }: { account: Pick<AccountSummary, "name" | "ema
 const itemClass =
   "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[14px] text-ink-soft transition-colors hover:bg-hover hover:text-ink focus-visible:bg-hover focus-visible:text-ink";
 
-export function AccountMenu({ accounts, accountUrl }: { accounts: AccountSummary[]; accountUrl: string }) {
+export function AccountMenu({ accounts, accountUrl, admin = false }: { accounts: AccountSummary[]; accountUrl: string; admin?: boolean }) {
   const t = useTranslations("account");
   const tn = useTranslations("notifications");
   const ta = useTranslations("apps.settings");
+  const tadm = useTranslations("admin");
   const ts = useTranslations("security");
   const td = useTranslations("downloads");
   const locale = useLocale();
@@ -175,6 +176,11 @@ export function AccountMenu({ accounts, accountUrl }: { accounts: AccountSummary
             <Link href="/settings/security" onClick={toggle} className={itemClass}>
               <ShieldCheck size={16} aria-hidden /> {ts("title")}
             </Link>
+            {admin && (
+              <Link href="/settings/admin" onClick={toggle} className={itemClass}>
+                <Building2 size={16} aria-hidden /> {tadm("title")}
+              </Link>
+            )}
             <a href="/download" className={itemClass}>
               <Download size={16} aria-hidden /> {td("menu")}
             </a>

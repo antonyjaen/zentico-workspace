@@ -174,7 +174,23 @@
         "twofa_reset": "Restablecer 2FA",
         "mail_search": "Buscar en un buzón",
         "mail_read": "Leer correo de otro buzón",
-        "rule_change": "Cambiar regla"
+        "rule_change": "Cambiar regla",
+        "account_rename": "Renombrar cuenta",
+        "account_quota": "Cambiar almacenamiento",
+        "account_suspend": "Suspender cuenta",
+        "account_resume": "Reactivar cuenta",
+        "account_aliases": "Cambiar alias",
+        "account_delete": "Eliminar cuenta",
+        "group_create": "Crear grupo",
+        "group_rename": "Renombrar grupo",
+        "group_aliases": "Cambiar alias de grupo",
+        "group_member_add": "Añadir a un grupo",
+        "group_member_remove": "Quitar de un grupo",
+        "group_delete": "Eliminar grupo",
+        "list_create": "Crear lista",
+        "list_update": "Cambiar lista",
+        "list_delete": "Eliminar lista",
+        "domain_catchall": "Cambiar correo a direcciones inexistentes"
       },
       "notApproved": "no aprobado"
     }

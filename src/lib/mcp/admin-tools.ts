@@ -92,6 +92,7 @@ const view = (a: AdminAccount, twoFactor?: boolean) => ({
   createdAt: a.createdAt ?? undefined,
   usedMB: Math.round(a.usedBytes / 1048576),
   aliases: a.aliases.length ? a.aliases : undefined,
+  suspended: a.suspended || undefined,
   twoFactor,
 });
 
