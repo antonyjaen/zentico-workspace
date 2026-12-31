@@ -19,7 +19,7 @@ Block types (all text fields are plain text; keep JSON strictly valid, no commen
 - events: {"type":"events","title"?,"items":[{"title","start","end"?,"where"?,"href"?}]} (start/end as ISO 8601 with offset)
 - chart: {"type":"chart","title"?,"items":[{"label","value"}]} (a bar chart of numbers you actually have)
 - callout: {"type":"callout","tone":"info"|"success"|"warning"|"danger","title"?,"text"} (an outcome, a warning, what was done)
-- actions: {"type":"actions","items":[{"label","prompt"}]} (2-4 follow-up suggestions the user can click; prompt is the message sent for them, in their language; put it last)
+- actions: {"type":"actions","items":[{"label","prompt"}]} (2-4 follow-up suggestions the user can click; put it last. label: a short natural phrase in the user's language saying what will happen, e.g. "Ver los correos de Nathan", never ids, addresses or code. prompt: the full message sent for them, in their language. Never suggest redoing an action the user just rejected or that was not confirmed.)
 Links (href): workspace paths that tools return in their url fields (e.g. "/mail/…", "/calendar…", "/drive…", "/docs/…", "/chat?…"), or https URLs. Never invent ids or links.
 Use blocks for data (lists of emails, events, files, tasks, figures); keep the prose around them short. Never put secrets or tokens in blocks.`;
 

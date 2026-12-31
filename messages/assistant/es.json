@@ -85,6 +85,7 @@
       "copy": "Copiar",
       "shownHint": "Cópiala ahora: no se volverá a mostrar. Compártela por un canal privado y pide que la cambien al entrar.",
       "gone": "Esta contraseña ya se mostró o caducó. Pide otra si la necesitas."
-    }
+    },
+    "suggestionSends": "Enviará: «{prompt}»"
   }
 }

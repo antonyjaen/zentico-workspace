@@ -602,7 +602,12 @@ function Conversation({
                       </div>
                     ) : turn.status === "done" ? (
                       <>
-                        <Answer text={turn.result ?? ""} onAction={latest && !running ? (p) => void send(p) : undefined} />
+                        <Answer
+                          text={turn.result ?? ""}
+                          onAction={latest && !running ? (p) => void send(p) : undefined}
+                          // After a rejected action, don't offer to redo it.
+                          hideActions={turn.steps.some((s) => s.text.startsWith("Rejected by the user:"))}
+                        />
                         <div className="-ml-1.5 flex gap-0.5 text-ink-mute">
                           <button type="button" onClick={() => void copy(turn)} aria-label={t("copy")} title={t("copy")} className="grid h-7 w-7 place-items-center rounded-md hover:bg-hover hover:text-ink">
                             {copied === turn.id ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}

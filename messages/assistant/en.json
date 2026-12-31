@@ -85,6 +85,7 @@
       "copy": "Copy",
       "shownHint": "Copy it now: it won't be shown again. Share it privately and ask them to change it after signing in.",
       "gone": "This password was already shown or has expired. Ask for a new one if needed."
-    }
+    },
+    "suggestionSends": "Sends: “{prompt}”"
   }
 }

@@ -3,7 +3,7 @@
 // Generative UI for the Assistant's answers: markdown with ```zui blocks (one JSON object each, see
 // lib/assistant/prompt.ts). Blocks are data, never markup: every field is checked and drawn with
 // our own components; links must be workspace paths or https; anything malformed shows as text.
-import { AlertTriangle, CalendarDays, Check, CheckCircle2, ChevronRight, Copy, Eye, Info, KeyRound, OctagonAlert, Sparkles } from "lucide-react";
+import { AlertTriangle, CalendarDays, Check, CheckCircle2, ChevronRight, CornerDownRight, Copy, Eye, Info, KeyRound, OctagonAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
@@ -254,6 +254,7 @@ function Callout({ b }: { b: Record<string, unknown> }) {
 }
 
 function Actions({ b, onAction }: { b: Record<string, unknown>; onAction?: (prompt: string) => void }) {
+  const t = useTranslations("assistant");
   const items = arr(b.items)
     .map(obj)
     .map((it) => ({ label: str(it.label, 60), prompt: str(it.prompt, 500) }))
@@ -267,9 +268,10 @@ function Actions({ b, onAction }: { b: Record<string, unknown>; onAction?: (prom
           type="button"
           disabled={!onAction}
           onClick={() => onAction?.(it.prompt)}
-          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-sheet px-3 py-1.5 text-[12.5px] font-medium text-ink-soft transition-colors hover:border-line-strong hover:bg-hover hover:text-ink disabled:opacity-60"
+          title={t("suggestionSends", { prompt: it.prompt })}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-sheet px-3 py-1.5 text-[13px] text-ink transition-colors hover:bg-hover disabled:opacity-60"
         >
-          <Sparkles size={13} aria-hidden />
+          <CornerDownRight size={14} aria-hidden className="text-ink-mute" />
           {it.label}
         </button>
       ))}
@@ -333,7 +335,7 @@ function Secret({ b }: { b: Record<string, unknown> }) {
   );
 }
 
-function Block({ b, onAction }: { b: Record<string, unknown>; onAction?: (prompt: string) => void }) {
+function Block({ b, onAction, hideActions }: { b: Record<string, unknown>; onAction?: (prompt: string) => void; hideActions?: boolean }) {
   switch (b.type) {
     case "stats":
       return <Stats b={b} />;
@@ -350,7 +352,7 @@ function Block({ b, onAction }: { b: Record<string, unknown>; onAction?: (prompt
     case "callout":
       return <Callout b={b} />;
     case "actions":
-      return <Actions b={b} onAction={onAction} />;
+      return hideActions ? null : <Actions b={b} onAction={onAction} />;
     case "secret":
       return <Secret b={b} />;
     default:
@@ -359,10 +361,10 @@ function Block({ b, onAction }: { b: Record<string, unknown>; onAction?: (prompt
 }
 
 /** An answer: prose and UI blocks in order. `onAction` sends a suggestion's prompt (latest answer only). */
-export function Answer({ text, onAction }: { text: string; onAction?: (prompt: string) => void }) {
+export function Answer({ text, onAction, hideActions }: { text: string; onAction?: (prompt: string) => void; hideActions?: boolean }) {
   return (
     <div className="flex min-w-0 flex-col gap-3 text-[14.5px] leading-relaxed text-ink">
-      {parseAnswer(text).map((s, i) => (s.kind === "md" ? <div key={i}>{renderMarkdown(s.text)}</div> : <Block key={i} b={s.block} onAction={onAction} />))}
+      {parseAnswer(text).map((s, i) => (s.kind === "md" ? <div key={i}>{renderMarkdown(s.text)}</div> : <Block key={i} b={s.block} onAction={onAction} hideActions={hideActions} />))}
     </div>
   );
 }

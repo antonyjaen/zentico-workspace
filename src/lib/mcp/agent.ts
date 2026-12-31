@@ -234,6 +234,9 @@ function parseSteps(v: SQLValue | undefined): AgentStep[] {
   }
 }
 
+/** Step text recorded when the user rejects a write (followed by the tool name). */
+export const REJECTED_STEP = "Rejected by the user:";
+
 /** A progress line as a step: bridges describe tool calls as "Using <tool>[: <detail>]". */
 const TOOL_LINE = /^Using\s+[\w.-]+/;
 
@@ -641,6 +644,8 @@ export async function awaitConfirmation(
   }
   const end = Date.now();
   if (outcome === "timeout") d.prepare("UPDATE confirmations SET status = 'expired', decided = ? WHERE id = ? AND status = 'pending'").run(end, id);
+  // Kept as a step so chats can tell the answer follows a rejection (and not suggest repeating it).
+  if (outcome === "rejected") applyBridgeEvent(commandId, email, { type: "progress", text: `${REJECTED_STEP} ${tool}` });
   chatHook(command, "changed");
   // Back to running unless something else is still waiting for the user.
   d.prepare(
