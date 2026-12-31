@@ -118,6 +118,8 @@ const compactNode = (n: DriveNode, primary = true) => ({
   parentId: n.parentId ?? undefined,
   accountId: primary ? undefined : n.accountId,
   readOnly: n.rights.mayModifyContent ? undefined : true,
+  // Where the file opens, so agents link to it instead of guessing a path.
+  url: fileUrl(n, primary),
 });
 
 /** The node or a ToolError; `kind` restricts it to a file or a folder. */

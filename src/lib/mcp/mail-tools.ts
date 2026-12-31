@@ -345,6 +345,7 @@ export const MAIL_TOOLS: Tool[] = [
           flagged: e.flagged || undefined,
           labels: e.labels.length ? e.labels : undefined,
           attachments: e.hasAttachment || undefined,
+          url: `${appUrl()}/mail/search/t/${encodeURIComponent(e.threadId)}`,
         })),
       };
     },

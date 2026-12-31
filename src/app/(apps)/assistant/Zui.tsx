@@ -6,7 +6,7 @@
 import { AlertTriangle, CalendarDays, CheckCircle2, ChevronRight, Info, OctagonAlert, Sparkles } from "lucide-react";
 import { useLocale } from "next-intl";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { renderMarkdown } from "@/app/(apps)/docs/md/[fileId]/markdown";
 
 const MAX_ITEMS = 50;
@@ -53,7 +53,14 @@ function Title({ children }: { children: ReactNode }) {
   return <p className="mb-2 text-[12.5px] font-semibold tracking-wide text-ink-soft uppercase">{children}</p>;
 }
 
-function MaybeLink({ href, className, children }: { href: string | null; className: string; children: ReactNode }) {
+const noop = () => () => {};
+/** This page's origin after hydration ("" while rendering on the server). */
+const useOrigin = () => useSyncExternalStore(noop, () => window.location.origin, () => "");
+
+function MaybeLink({ href: raw, className, children }: { href: string | null; className: string; children: ReactNode }) {
+  const origin = useOrigin();
+  // Links into this workspace (tools return absolute urls) open in place, not in a new tab.
+  const href = raw && origin && raw.startsWith(`${origin}/`) ? raw.slice(origin.length) : raw;
   if (!href) return <div className={className}>{children}</div>;
   if (href.startsWith("/"))
     return (
