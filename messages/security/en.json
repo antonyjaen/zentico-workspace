@@ -166,14 +166,15 @@
       "target": "On",
       "failed": "failed",
       "log": {
-        "accounts_list": "Listed accounts",
-        "account_create": "Created an account",
-        "password_reset": "Reset a password",
+        "accounts_list": "List accounts",
+        "account_create": "Create account",
+        "password_reset": "Reset password",
         "twofa_reset": "Reset 2FA",
-        "mail_search": "Searched a mailbox",
-        "mail_read": "Read a conversation",
-        "rule_change": "Changed a rule"
-      }
+        "mail_search": "Search a mailbox",
+        "mail_read": "Read another mailbox",
+        "rule_change": "Change rule"
+      },
+      "notApproved": "not approved"
     }
   }
 }

@@ -94,8 +94,8 @@ export function AdminAgentCard({ view }: { view: AdminAgentView }) {
                   <td className="px-3 py-2 text-ink-soft">{e.actor}</td>
                   <td className="px-3 py-2 text-ink">
                     {t.has(`log.${e.action}`) ? t(`log.${e.action}`) : e.action}
-                    {!e.ok && <span className="ml-1.5 text-danger">· {t("failed")}</span>}
-                    {e.detail && <span className="block text-ink-mute">{e.detail}</span>}
+                    {!e.ok && <span className="ml-1.5 text-danger">· {e.detail === "not_approved" ? t("notApproved") : t("failed")}</span>}
+                    {e.detail && e.detail !== "not_approved" && <span className="block text-ink-mute">{e.detail}</span>}
                   </td>
                   <td className="px-3 py-2 break-all text-ink-soft">{e.target}</td>
                 </tr>

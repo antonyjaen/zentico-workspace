@@ -166,15 +166,15 @@
       "target": "Sobre",
       "failed": "falló",
       "log": {
-        "accounts_list": "Listó cuentas",
-        "account_create": "Creó una cuenta",
-        "password_reset": "Restableció la contraseña",
-        "twofa_reset": "Restableció el 2FA",
-        "mail_search": "Buscó en un buzón",
-        "mail_read": "Leyó una conversación",
-        "mail_read_denied": "Lectura no aprobada",
-        "rule_change": "Cambió una regla"
-      }
+        "accounts_list": "Listar cuentas",
+        "account_create": "Crear cuenta",
+        "password_reset": "Restablecer contraseña",
+        "twofa_reset": "Restablecer 2FA",
+        "mail_search": "Buscar en un buzón",
+        "mail_read": "Leer correo de otro buzón",
+        "rule_change": "Cambiar regla"
+      },
+      "notApproved": "no aprobado"
     }
   }
 }

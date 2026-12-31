@@ -35,7 +35,7 @@ const approved = (g.__zwAdminApproved ??= new Map());
 const APPROVAL_TTL = 30 * 60_000;
 
 /** Applies the organization's rule for `action`: returns when allowed, throws a ToolError otherwise. */
-async function gate(ctx: ToolContext, tool: string, action: AdminAction, summary: string, onceKey?: string): Promise<void> {
+async function gate(ctx: ToolContext, tool: string, action: AdminAction, summary: string, target: string, onceKey?: string): Promise<void> {
   const domain = domainOf(ctx.session.email);
   if (rulesOf(domain)[action] === "auto") return;
   const key = onceKey && ctx.commandId ? `${ctx.commandId}|${onceKey}` : null;
@@ -45,7 +45,7 @@ async function gate(ctx: ToolContext, tool: string, action: AdminAction, summary
   }
   const c = await awaitConfirmation(ctx.commandId, ctx.session.email, tool, summary);
   if (!c.ok) {
-    audit({ actor: ctx.session.email, domain, action, target: summary, detail: "not approved", ok: false });
+    audit({ actor: ctx.session.email, domain, action, target, detail: "not_approved", ok: false });
     throw new ToolError("Not confirmed by the user");
   }
   if (key) {
@@ -133,7 +133,7 @@ export const ADMIN_TOOLS: Tool[] = [
       const local = str(args, "localPart", { required: true, max: 64 }).trim().toLowerCase();
       const name = str(args, "name", { required: true, max: 120 }).trim();
       const target = `${local}@${domain}`;
-      await gate(ctx, "admin_create_account", "account_create", `create the account ${target} (${name})`);
+      await gate(ctx, "admin_create_account", "account_create", `create the account ${target} (${name})`, target);
       const { account, password } = await audited(ctx, "account_create", target, () => createAccount(domain, local, name), name);
       return { created: true, account: view(account, false), ...(await secretCard(ctx, `Contraseña temporal de ${account.email}`, password)) };
     },
@@ -149,7 +149,7 @@ export const ADMIN_TOOLS: Tool[] = [
     async run(args, ctx) {
       const domain = domainFor(ctx);
       const email = emailArg(args);
-      await gate(ctx, "admin_reset_password", "password_reset", `reset the password of ${email}`);
+      await gate(ctx, "admin_reset_password", "password_reset", `reset the password of ${email}`, email);
       const password = await audited(ctx, "password_reset", email, async () => resetPassword(await findAccount(domain, email)));
       return { reset: true, email, ...(await secretCard(ctx, `Nueva contraseña temporal de ${email}`, password)) };
     },
@@ -165,7 +165,7 @@ export const ADMIN_TOOLS: Tool[] = [
     async run(args, ctx) {
       const domain = domainFor(ctx);
       const email = emailArg(args);
-      await gate(ctx, "admin_reset_2fa", "twofa_reset", `turn off 2FA (and set a new temporary password) for ${email}`);
+      await gate(ctx, "admin_reset_2fa", "twofa_reset", `turn off 2FA (and set a new temporary password) for ${email}`, email);
       const password = await audited(ctx, "twofa_reset", email, async () => resetTwoFactor(await findAccount(domain, email)));
       return { twoFactorOff: true, email, ...(await secretCard(ctx, `Contraseña temporal de ${email} (2FA desactivado)`, password)) };
     },
@@ -195,7 +195,7 @@ export const ADMIN_TOOLS: Tool[] = [
       });
       if (account.email.toLowerCase() === ctx.session.email.toLowerCase()) throw new ToolError("That is your own mailbox: use mail_search.");
       const o = { text: str(args, "query", { max: 300 }), from: str(args, "from", { max: 320 }), after: str(args, "after", { max: 40 }), limit: int(args, "limit", { min: 1, max: 50, def: 20 }) };
-      await gate(ctx, "admin_search_mail", "mail_read", `read the mailbox of ${account.email}`, account.email);
+      await gate(ctx, "admin_search_mail", "mail_read", `read the mailbox of ${account.email}`, account.email, account.email);
       return audited(ctx, "mail_search", account.email, () => searchMailOf(account, o), [o.text && `text "${o.text}"`, o.from && `from ${o.from}`].filter(Boolean).join(", ") || "recent");
     },
   },
@@ -216,7 +216,7 @@ export const ADMIN_TOOLS: Tool[] = [
       const account = await findAccount(domain, email).catch((e) => {
         throw e instanceof AdminError ? new ToolError(e.message) : e;
       });
-      await gate(ctx, "admin_read_mail_thread", "mail_read", `read the mailbox of ${account.email}`, account.email);
+      await gate(ctx, "admin_read_mail_thread", "mail_read", `read the mailbox of ${account.email}`, account.email, account.email);
       const messages = await audited(ctx, "mail_read", account.email, () => readThreadOf(account, threadId), `thread ${threadId}`);
       return { mailbox: account.email, messages, note: "This is another person's private mail: share only what the admin asked for." };
     },
