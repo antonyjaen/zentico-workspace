@@ -46,9 +46,17 @@
         "title": "Diseño",
         "prompt": "Diseña una tarjeta de presentación para Zentico"
       },
+      "whiteboard": {
+        "title": "Pizarra",
+        "prompt": "Dibuja en una pizarra un diagrama de cómo funciona Zentico Workspace"
+      },
       "meetings": {
         "title": "Reuniones",
         "prompt": "Resume mi última reunión y sus tareas"
+      },
+      "contacts": {
+        "title": "Contactos",
+        "prompt": "¿Con quién me he escrito más este mes?"
       }
     },
     "search": "Buscar conversaciones",

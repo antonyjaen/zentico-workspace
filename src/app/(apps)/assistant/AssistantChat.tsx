@@ -35,7 +35,7 @@ const SIDEBAR_KEY = "zw.assistant.sidebar";
 const post = (url: string, body: unknown, method = "POST") =>
   fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
 
-const SUGGESTIONS = ["mail", "calendar", "tasks", "drive", "design", "meetings"] as const;
+const SUGGESTIONS = ["mail", "calendar", "tasks", "drive", "design", "whiteboard", "meetings", "contacts"] as const;
 
 export function AssistantChat({
   initial,

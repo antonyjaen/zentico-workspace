@@ -46,9 +46,17 @@
         "title": "Design",
         "prompt": "Design a business card for Zentico"
       },
+      "whiteboard": {
+        "title": "Whiteboard",
+        "prompt": "Draw a whiteboard diagram of how Zentico Workspace works"
+      },
       "meetings": {
         "title": "Meetings",
         "prompt": "Summarize my last meeting and its tasks"
+      },
+      "contacts": {
+        "title": "Contacts",
+        "prompt": "Who have I emailed the most this month?"
       }
     },
     "search": "Search chats",
