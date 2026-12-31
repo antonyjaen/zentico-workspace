@@ -17,10 +17,10 @@ import {
   type AdminAccount,
 } from "../admin/stalwart";
 import { audit, keepSecret, rulesOf, type AdminAction } from "../admin/store";
-import { isAdmin } from "../security/store";
+import { getPolicy, GRACE_DAYS, isAdmin, setRequire2fa } from "../security/store";
 import { awaitConfirmation } from "./agent";
 import { id, int, str, ToolError, type Args } from "./args";
-import { I, S, type Tool, type ToolContext } from "./kit";
+import { B, I, S, type Tool, type ToolContext } from "./kit";
 
 const domainOf = (email: string) => email.slice(email.lastIndexOf("@") + 1).toLowerCase();
 
@@ -95,6 +95,12 @@ const view = (a: AdminAccount, twoFactor?: boolean) => ({
   twoFactor,
 });
 
+/** The workspace-wide 2FA policy (Settings → Security), as the agent sees it. */
+const policyView = () => {
+  const p = getPolicy();
+  return { required: p.required, enforcedFrom: p.required && p.enforceAfter ? new Date(p.enforceAfter).toISOString() : undefined };
+};
+
 export const ADMIN_TOOLS: Tool[] = [
   {
     name: "admin_list_accounts",
@@ -109,7 +115,7 @@ export const ADMIN_TOOLS: Tool[] = [
         const all = await listAccounts(domain);
         const hits = q ? all.filter((a) => a.email.toLowerCase().includes(q) || a.name.toLowerCase().includes(q)) : all;
         const otp = await Promise.all(hits.slice(0, 100).map((a) => otpOn(a.id).catch(() => undefined)));
-        return { domain, total: hits.length, accounts: hits.slice(0, 100).map((a, i) => view(a, otp[i])) };
+        return { domain, total: hits.length, require2fa: policyView(), accounts: hits.slice(0, 100).map((a, i) => view(a, otp[i])) };
       });
     },
   },
@@ -168,6 +174,38 @@ export const ADMIN_TOOLS: Tool[] = [
       await gate(ctx, "admin_reset_2fa", "twofa_reset", `turn off 2FA (and set a new temporary password) for ${email}`, email);
       const password = await audited(ctx, "twofa_reset", email, async () => resetTwoFactor(await findAccount(domain, email)));
       return { twoFactorOff: true, email, ...(await secretCard(ctx, `Contraseña temporal de ${email} (2FA desactivado)`, password)) };
+    },
+  },
+  {
+    name: "admin_require_2fa",
+    admin: true,
+    write: true,
+    description:
+      "Admins only: turns on or off the workspace policy that requires two-step verification (2FA). While on, anyone without 2FA is sent to set it up when they sign in (after the grace period) and nobody can turn theirs off. Same as Settings → Security → Workspace policy. admin_list_accounts shows the current policy.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        required: B("true to require 2FA, false to make it optional."),
+        graceDays: I("Days people get to set it up before it is enforced: 0 or 7.", 0, 7, 7),
+      },
+      required: ["required"],
+    },
+    async run(args, ctx) {
+      const domain = domainFor(ctx);
+      if (typeof args.required !== "boolean") throw new ToolError('"required" must be true or false');
+      const required = args.required;
+      const graceDays = int(args, "graceDays", { min: 0, max: 7, def: 7 });
+      if (!(GRACE_DAYS as readonly number[]).includes(graceDays)) throw new ToolError('"graceDays" must be 0 or 7');
+      return audited(
+        ctx,
+        required ? "policy_2fa_on" : "policy_2fa_off",
+        domain,
+        async () => {
+          setRequire2fa(required, graceDays, ctx.session.email);
+          return { require2fa: policyView(), url: "/settings/security" };
+        },
+        required ? `grace ${graceDays}d` : undefined,
+      );
     },
   },
   {

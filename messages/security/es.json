@@ -166,6 +166,8 @@
       "target": "Sobre",
       "failed": "falló",
       "log": {
+        "policy_2fa_on": "Exigir 2FA en el espacio de trabajo",
+        "policy_2fa_off": "Hacer opcional el 2FA",
         "accounts_list": "Listar cuentas",
         "account_create": "Crear cuenta",
         "password_reset": "Restablecer contraseña",

@@ -166,6 +166,8 @@
       "target": "On",
       "failed": "failed",
       "log": {
+        "policy_2fa_on": "Require 2FA for the workspace",
+        "policy_2fa_off": "Make 2FA optional",
         "accounts_list": "List accounts",
         "account_create": "Create account",
         "password_reset": "Reset password",

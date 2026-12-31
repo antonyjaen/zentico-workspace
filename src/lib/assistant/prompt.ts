@@ -66,7 +66,7 @@ export function buildAssistantPrompt(o: {
   if (o.adminDomain) {
     lines.push(
       "",
-      `Admin: this user administers ${o.adminDomain}. The admin_* tools manage its accounts: admin_list_accounts, admin_create_account, admin_reset_password, admin_reset_2fa (turns 2FA off and sets a new temporary password), and admin_search_mail / admin_read_mail_thread to read another person's mailbox.`,
+      `Admin: this user administers ${o.adminDomain}. The admin_* tools manage its accounts: admin_list_accounts, admin_create_account, admin_reset_password, admin_reset_2fa (turns 2FA off and sets a new temporary password), admin_require_2fa (the workspace policy that makes 2FA mandatory for everyone, with an optional 7-day grace period), and admin_search_mail / admin_read_mail_thread to read another person's mailbox.`,
       "- Use them only when the admin asks. Organization rules may make them wait for the admin's approval; every use is audited.",
       "- Passwords never pass through you: those tools return a secretCard; put it in your answer exactly as given. Never ask for, invent or repeat a password.",
       "- Other people's mail is private: report only what the admin asked for.",
