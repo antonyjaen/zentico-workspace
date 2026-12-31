@@ -5,6 +5,8 @@ import Link from "next/link";
 import {
   AppPasswordsCard,
   type AppPasswordView,
+  ConnectedAppsCard,
+  type ConnectedAppView,
   PasswordCard,
   PolicyCard,
   type PolicyView,
@@ -14,7 +16,8 @@ import { adminConfigured } from "@/lib/admin/stalwart";
 import { listAudit, rulesOf } from "@/lib/admin/store";
 import { requireSession } from "@/lib/auth";
 import { unseal } from "@/lib/crypto";
-import { listAppPasswords, otpEnabled, StalwartError } from "@/lib/security/stalwart";
+import { env } from "@/lib/env";
+import { listAppPasswords, listConnectedApps, otpEnabled, StalwartError } from "@/lib/security/stalwart";
 import { getPolicy, HOUR_MS, isAdmin, listStatuses, recordStatus } from "@/lib/security/store";
 import { SECURITY_COOKIE, type SecurityGrant } from "@/lib/session";
 import { AdminAgentCard, type AdminAgentView } from "./AdminAgentCard";
@@ -38,6 +41,7 @@ export default async function SecuritySettingsPage({ searchParams }: { searchPar
   const grant = cookie && cookie.sub === session.sub && cookie.expiresAt > Date.now() + 15_000 ? cookie : null;
   let enabled: boolean | null = null;
   let appPasswords: AppPasswordView[] | null = null;
+  let connectedApps: ConnectedAppView[] | null = null;
   let grantWorks = !!grant;
   if (grant) {
     try {
@@ -45,6 +49,7 @@ export default async function SecuritySettingsPage({ searchParams }: { searchPar
       recordStatus(session.sub, session.email, enabled);
       if (grant.stepUp) {
         appPasswords = (await listAppPasswords(grant.accessToken)).map(({ id, description, createdAt }) => ({ id, description, createdAt }));
+        connectedApps = (await listConnectedApps(grant.accessToken)).map(({ clientId, ...a }) => ({ ...a, current: clientId === env.clientId }));
       }
     } catch (e) {
       grantWorks = false;
@@ -91,6 +96,7 @@ export default async function SecuritySettingsPage({ searchParams }: { searchPar
             />
           </div>
           <AppPasswordsCard items={appPasswords} canManage={grantWorks && !!grant?.stepUp} />
+          <ConnectedAppsCard items={connectedApps} canManage={grantWorks && !!grant?.stepUp} />
           {admin && <PolicyCard policy={admin} />}
           {agentAdmin && <AdminAgentCard view={agentAdmin} />}
         </div>

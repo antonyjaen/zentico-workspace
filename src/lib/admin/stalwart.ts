@@ -591,3 +591,45 @@ export async function readThreadOf(a: AdminAccount, threadId: string) {
     };
   });
 }
+
+/* ---------------------------------------------------------------- own profile */
+// Settings → My account: any signed-in person reads and edits their own name, language and time
+// zone. Done with the admin key (the user's own tokens lack Stalwart's "settings" scope), always on
+// the account whose address is the caller's session email.
+
+export type OwnProfile = { account: AdminAccount; locale: string | null; timeZone: string | null; groups: string[] };
+
+async function ownRaw(email: string): Promise<{ raw: Raw; account: AdminAccount; domain: string }> {
+  const want = email.trim().toLowerCase();
+  const domain = want.slice(want.lastIndexOf("@") + 1);
+  const { list, byId } = await rawAccounts(domain);
+  const raw = list.find((a) => a["@type"] === "User" && String(a.emailAddress ?? "").toLowerCase() === want);
+  if (!raw) throw new AdminError(`No account ${email}.`, "not_found");
+  return { raw, account: toAccount(raw, byId), domain };
+}
+
+export async function getOwnProfile(email: string): Promise<OwnProfile> {
+  const { account, domain } = await ownRaw(email);
+  const r = await admin("x:Account/get", { ids: [account.id], properties: ["locale", "timeZone"] });
+  const row = ((r.list as Raw[]) ?? [])[0] ?? {};
+  const groups = (await listGroups(domain)).filter((g) => account.groupIds.includes(g.id)).map((g) => g.email);
+  return {
+    account,
+    locale: typeof row.locale === "string" ? row.locale : null,
+    timeZone: typeof row.timeZone === "string" ? row.timeZone : null,
+    groups,
+  };
+}
+
+export async function updateOwnProfile(email: string, patch: { name?: string; locale?: string; timeZone?: string | null }): Promise<void> {
+  const { account } = await ownRaw(email);
+  const p: Record<string, unknown> = {};
+  if (patch.name !== undefined) {
+    const v = patch.name.trim().slice(0, 120);
+    if (!v) throw new AdminError("Write a name.", "invalid");
+    p.description = v;
+  }
+  if (patch.locale !== undefined) p.locale = patch.locale;
+  if (patch.timeZone !== undefined) p.timeZone = patch.timeZone;
+  if (Object.keys(p).length) await updateAccount(account.id, p);
+}

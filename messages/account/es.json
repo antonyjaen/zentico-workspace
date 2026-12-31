@@ -1,0 +1,38 @@
+{
+  "account": {
+    "title": "Mi cuenta",
+    "back": "Volver",
+    "profileTitle": "Perfil",
+    "readOnly": "Ahora mismo no se puede leer tu perfil del servidor de correo; los datos se muestran sin poder editarlos.",
+    "profile": {
+      "name": "Nombre",
+      "nameHint": "Es el nombre que ven los demás en el directorio de tu organización.",
+      "email": "Dirección",
+      "timeZone": "Zona horaria",
+      "timeZoneNone": "Sin definir",
+      "useDevice": "Usar la de este dispositivo ({tz})",
+      "language": "Idioma del servidor de correo",
+      "languageHint": "Para los mensajes que genera el servidor, como avisos de correo no entregado.",
+      "save": "Guardar cambios",
+      "saved": "Guardado."
+    },
+    "mailboxTitle": "Tu buzón",
+    "storage": "Almacenamiento usado",
+    "storageOf": "{used} de {total}",
+    "aliases": "Alias",
+    "groups": "Buzones compartidos",
+    "none": "Ninguno",
+    "mailboxHint": "Los alias, buzones compartidos y el límite de almacenamiento los gestiona un administrador.",
+    "moreTitle": "Más ajustes",
+    "links": {
+      "security": "Seguridad",
+      "securityBody": "Contraseña, verificación en dos pasos, contraseñas de aplicación y aplicaciones conectadas.",
+      "mail": "Correo",
+      "mailBody": "Firmas y remitentes, respuesta automática, filtros y presentación.",
+      "notifications": "Notificaciones",
+      "notificationsBody": "Qué te avisa y por dónde.",
+      "integrations": "Integraciones",
+      "integrationsBody": "Agente IA, MCP y cuentas externas conectadas."
+    }
+  }
+}

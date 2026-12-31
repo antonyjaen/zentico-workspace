@@ -1,0 +1,38 @@
+{
+  "account": {
+    "title": "My account",
+    "back": "Back",
+    "profileTitle": "Profile",
+    "readOnly": "Your profile can't be read from the mail server right now; details are shown without editing.",
+    "profile": {
+      "name": "Name",
+      "nameHint": "The name others see in your organization's directory.",
+      "email": "Address",
+      "timeZone": "Time zone",
+      "timeZoneNone": "Not set",
+      "useDevice": "Use this device's ({tz})",
+      "language": "Mail server language",
+      "languageHint": "For messages the server writes, like undelivered mail notices.",
+      "save": "Save changes",
+      "saved": "Saved."
+    },
+    "mailboxTitle": "Your mailbox",
+    "storage": "Storage used",
+    "storageOf": "{used} of {total}",
+    "aliases": "Aliases",
+    "groups": "Shared mailboxes",
+    "none": "None",
+    "mailboxHint": "Aliases, shared mailboxes and the storage limit are managed by an administrator.",
+    "moreTitle": "More settings",
+    "links": {
+      "security": "Security",
+      "securityBody": "Password, two-step verification, app passwords and connected apps.",
+      "mail": "Mail",
+      "mailBody": "Signatures and senders, automatic reply, filters and display.",
+      "notifications": "Notifications",
+      "notificationsBody": "What alerts you and where.",
+      "integrations": "Integrations",
+      "integrationsBody": "AI agent, MCP and connected external accounts."
+    }
+  }
+}

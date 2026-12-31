@@ -193,6 +193,31 @@
         "domain_catchall": "Change mail to unknown addresses"
       },
       "notApproved": "not approved"
+    },
+    "connectedApps": {
+      "title": "Connected apps",
+      "body": "Apps and sites that signed in to your account with your permission (mail and calendar apps, this workspace…). If you don't recognize one, sign it out.",
+      "verifyBody": "To see and sign out connected apps, sign in again first.",
+      "verify": "Continue",
+      "empty": "No connected apps.",
+      "unnamed": "Unnamed app",
+      "current": "Zentico Workspace",
+      "external": "External",
+      "lastUsed": "Last used {date}",
+      "since": "Connected {date}",
+      "scope": {
+        "mail": "mail",
+        "contacts": "contacts",
+        "calendars": "calendars",
+        "files": "files",
+        "full": "full access",
+        "security": "security",
+        "settings": "settings"
+      },
+      "confirm": "Sign it out?",
+      "confirmCurrent": "This may sign you out in this browser. Continue?",
+      "signOut": "Sign out",
+      "cancel": "Cancel"
     }
   }
 }

@@ -193,6 +193,31 @@
         "domain_catchall": "Cambiar correo a direcciones inexistentes"
       },
       "notApproved": "no aprobado"
+    },
+    "connectedApps": {
+      "title": "Aplicaciones conectadas",
+      "body": "Apps y sitios que entraron en tu cuenta con tu permiso (apps de correo y calendario, este espacio de trabajo…). Si no reconoces alguna, ciérrale la sesión.",
+      "verifyBody": "Para ver y cerrar las sesiones de las aplicaciones, vuelve a iniciar sesión primero.",
+      "verify": "Continuar",
+      "empty": "No hay aplicaciones conectadas.",
+      "unnamed": "Aplicación sin nombre",
+      "current": "Zentico Workspace",
+      "external": "Externa",
+      "lastUsed": "Usada por última vez {date}",
+      "since": "Conectada {date}",
+      "scope": {
+        "mail": "correo",
+        "contacts": "contactos",
+        "calendars": "calendarios",
+        "files": "archivos",
+        "full": "acceso total",
+        "security": "seguridad",
+        "settings": "ajustes"
+      },
+      "confirm": "¿Cerrar su sesión?",
+      "confirmCurrent": "Puede cerrar tu sesión en este navegador. ¿Seguir?",
+      "signOut": "Cerrar sesión",
+      "cancel": "Cancelar"
     }
   }
 }

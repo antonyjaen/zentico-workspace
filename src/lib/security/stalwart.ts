@@ -1,5 +1,6 @@
 // The user's own Stalwart credentials over JMAP (urn:stalwart:jmap): the password and its TOTP
-// (x:AccountPassword, a singleton) and app passwords (x:AppPassword). Server-only.
+// (x:AccountPassword, a singleton), app passwords (x:AppPassword) and connected applications
+// (x:OAuthGrant). Server-only.
 // Every call authenticates as the user with a short-lived grant carrying Stalwart's "security"
 // scope (the only scope that maps to sysAccountPassword* / sysAppPassword*).
 import { accountOf, jmapSession } from "../mcp/credential";
@@ -128,5 +129,43 @@ export async function createAppPassword(
 
 export async function destroyAppPassword(bearer: string, id: string): Promise<boolean> {
   const result = await call(bearer, "x:AppPassword/set", { destroy: [id] });
+  return Array.isArray(result.destroyed) && result.destroyed.map(String).includes(id);
+}
+
+/** An application signed in to the account with OAuth (x:OAuthGrant); deleting it signs it out. */
+export type ConnectedApp = {
+  id: string;
+  clientId: string;
+  name: string | null;
+  firstParty: boolean;
+  scopes: string[];
+  createdAt: string | null;
+  lastUsedAt: string | null;
+  remoteIp: string | null;
+};
+
+export async function listConnectedApps(bearer: string): Promise<ConnectedApp[]> {
+  const result = await call(bearer, "x:OAuthGrant/get", {
+    ids: null,
+    properties: ["clientId", "clientName", "clientKind", "scopes", "createdAt", "lastUsedAt", "remoteIp"],
+  });
+  const list = Array.isArray(result.list) ? (result.list as Record<string, unknown>[]) : [];
+  const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+  return list
+    .map((g) => ({
+      id: String(g.id),
+      clientId: String(g.clientId ?? ""),
+      name: str(g.clientName),
+      firstParty: g.clientKind === "firstParty",
+      scopes: g.scopes && typeof g.scopes === "object" ? Object.keys(g.scopes as Record<string, unknown>) : [],
+      createdAt: str(g.createdAt),
+      lastUsedAt: str(g.lastUsedAt),
+      remoteIp: str(g.remoteIp),
+    }))
+    .sort((a, b) => (b.lastUsedAt ?? b.createdAt ?? "").localeCompare(a.lastUsedAt ?? a.createdAt ?? ""));
+}
+
+export async function revokeConnectedApp(bearer: string, id: string): Promise<boolean> {
+  const result = await call(bearer, "x:OAuthGrant/set", { destroy: [id] });
   return Array.isArray(result.destroyed) && result.destroyed.map(String).includes(id);
 }

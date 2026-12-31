@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Blocks, Building2, Download, ExternalLink, Languages, LogOut, Plug, Search, ShieldCheck, UserPlus } from "lucide-react";
+import { Bell, Blocks, Building2, Download, Languages, LogOut, Plug, Search, ShieldCheck, UserPlus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -39,7 +39,7 @@ function Avatar({ account, size }: { account: Pick<AccountSummary, "name" | "ema
 const itemClass =
   "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[14px] text-ink-soft transition-colors hover:bg-hover hover:text-ink focus-visible:bg-hover focus-visible:text-ink";
 
-export function AccountMenu({ accounts, accountUrl, admin = false }: { accounts: AccountSummary[]; accountUrl: string; admin?: boolean }) {
+export function AccountMenu({ accounts, admin = false }: { accounts: AccountSummary[]; admin?: boolean }) {
   const t = useTranslations("account");
   const tn = useTranslations("notifications");
   const ta = useTranslations("apps.settings");
@@ -101,15 +101,13 @@ export function AccountMenu({ accounts, accountUrl, admin = false }: { accounts:
             </span>
           </div>
 
-          <a
-            href={accountUrl}
-            target="_blank"
-            rel="noreferrer"
+          <Link
+            href="/settings/account"
+            onClick={toggle}
             className="mx-1 mb-2 flex h-9 items-center justify-center gap-2 rounded-lg border border-line px-4 text-[13.5px] font-medium text-ink-soft transition-colors hover:border-line-strong hover:bg-hover hover:text-ink"
           >
             {t("manage")}
-            <ExternalLink size={14} aria-hidden />
-          </a>
+          </Link>
 
           <div className="border-t border-line p-1 py-1.5">
             {many && (

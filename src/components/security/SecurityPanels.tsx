@@ -10,6 +10,7 @@ import {
   createAppPasswordAction,
   deleteAppPasswordAction,
   disableAction,
+  revokeConnectedAppAction,
   type Enrollment,
   type PasswordError,
   type SecurityError,
@@ -819,6 +820,97 @@ export function PolicyCard({ policy }: { policy: PolicyView }) {
         {status === "saved" && <span className="font-mono text-[12px] tracking-[0.15em] text-signal uppercase">{t("saved")}</span>}
       </div>
       {status && status !== "saved" && <ErrorText error={status} />}
+    </section>
+  );
+}
+
+export type ConnectedAppView = {
+  id: string;
+  name: string | null;
+  firstParty: boolean;
+  /** A Zentico Workspace sign-in (this browser's or another device's). */
+  current: boolean;
+  scopes: string[];
+  createdAt: string | null;
+  lastUsedAt: string | null;
+  remoteIp: string | null;
+};
+
+/** Applications signed in to the account with OAuth (mail and calendar apps, the workspace…). */
+export function ConnectedAppsCard({ items, canManage }: { items: ConnectedAppView[] | null; canManage: boolean }) {
+  const t = useTranslations("security.connectedApps");
+  const locale = useLocale();
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [error, setError] = useState<SecurityError | null>(null);
+  const date = (iso: string | null) => (iso ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)) : "");
+
+  const revoke = (item: ConnectedAppView) =>
+    start(async () => {
+      setError(null);
+      const r = await revokeConnectedAppAction(item.id);
+      setConfirming(null);
+      if (!r.ok) return setError(r.error);
+      // Signing out a Zentico Workspace grant may end this very session: the refresh then asks to sign in.
+      router.refresh();
+    });
+
+  return (
+    <section aria-labelledby="sec-apps" className="mt-8">
+      <SectionTitle id="sec-apps">{t("title")}</SectionTitle>
+      <p className="mt-2 text-[12.5px] leading-relaxed text-ink-mute">{t("body")}</p>
+      <div className="mt-3 rounded-xl border border-line p-5">
+        {!canManage || !items ? (
+          <div>
+            <p className="text-[13px] text-ink-soft">{t("verifyBody")}</p>
+            <div className="mt-3">
+              <VerifyLink mode="manage" returnTo="/settings/security" label={t("verify")} />
+            </div>
+          </div>
+        ) : items.length === 0 ? (
+          <p className="text-[13px] text-ink-mute">{t("empty")}</p>
+        ) : (
+          <ul className="-my-2 divide-y divide-line">
+            {items.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-2 text-[14px] text-ink">
+                    {item.name || t("unnamed")}
+                    {item.current && <Badge tone="muted">{t("current")}</Badge>}
+                    {!item.firstParty && !item.current && <Badge tone="off">{t("external")}</Badge>}
+                  </p>
+                  <p className="mt-0.5 text-[12.5px] text-ink-mute">
+                    {[
+                      item.lastUsedAt ? t("lastUsed", { date: date(item.lastUsedAt) }) : t("since", { date: date(item.createdAt) }),
+                      item.scopes.length ? item.scopes.map((s) => (t.has(`scope.${s}`) ? t(`scope.${s}`) : s)).join(", ") : null,
+                      item.remoteIp,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+                {confirming === item.id ? (
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="text-[12.5px] text-ink-soft">{item.current ? t("confirmCurrent") : t("confirm")}</span>
+                    <button type="button" disabled={pending} onClick={() => revoke(item)} className={primaryBtn}>
+                      {t("signOut")}
+                    </button>
+                    <button type="button" disabled={pending} onClick={() => setConfirming(null)} className={secondaryBtn}>
+                      {t("cancel")}
+                    </button>
+                  </span>
+                ) : (
+                  <button type="button" disabled={pending} onClick={() => setConfirming(item.id)} className={secondaryBtn}>
+                    {t("signOut")}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <ErrorText error={error} />
+      </div>
     </section>
   );
 }

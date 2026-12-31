@@ -11,6 +11,7 @@ import {
   changePassword,
   createAppPassword,
   destroyAppPassword,
+  revokeConnectedApp,
   type OtpChangeError,
   setOtp,
   StalwartError,
@@ -213,6 +214,22 @@ export async function deleteAppPasswordAction(id: unknown): Promise<Result> {
     return { ok: true };
   } catch (e) {
     return stalwartFailure(e, "delete app password");
+  }
+}
+
+/** Signs an application out of the account (deletes its OAuth grant). */
+export async function revokeConnectedAppAction(id: unknown): Promise<Result> {
+  const session = await getSession();
+  if (!session) return { ok: false, error: "signed_out" };
+  if (typeof id !== "string" || !APP_PASSWORD_ID.test(id)) return { ok: false, error: "invalid" };
+  const grant = await grantFor(session, true);
+  if (!grant) return { ok: false, error: "reauth" };
+  try {
+    if (!(await revokeConnectedApp(grant.accessToken, id))) return { ok: false, error: "failed" };
+    revalidatePath("/settings/security");
+    return { ok: true };
+  } catch (e) {
+    return stalwartFailure(e, "revoke connected app");
   }
 }
 
