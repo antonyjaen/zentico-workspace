@@ -62,14 +62,15 @@ function MaybeLink({ href: raw, className, children }: { href: string | null; cl
   // Links into this workspace (tools return absolute urls) open in place, not in a new tab.
   const href = raw && origin && raw.startsWith(`${origin}/`) ? raw.slice(origin.length) : raw;
   if (!href) return <div className={className}>{children}</div>;
-  if (href.startsWith("/"))
+  // App pages navigate client-side; /api/ links (file downloads) need a real request.
+  if (href.startsWith("/") && !href.startsWith("/api/"))
     return (
       <Link href={href} className={`${className} transition-colors hover:bg-hover`}>
         {children}
       </Link>
     );
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={`${className} transition-colors hover:bg-hover`}>
+    <a href={href} {...(href.startsWith("/") ? {} : { target: "_blank", rel: "noopener noreferrer" })} className={`${className} transition-colors hover:bg-hover`}>
       {children}
     </a>
   );

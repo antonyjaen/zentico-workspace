@@ -104,7 +104,7 @@ const mimeFor = (name: string) => MIME_BY_EXT[extOf(name)] ?? "application/octet
 function fileUrl(n: DriveNode, primary = true): string {
   const acct = primary ? "" : `account=${encodeURIComponent(n.accountId)}`;
   if (n.isFolder) return `${appUrl()}/drive?${acct ? `${acct}&` : ""}folder=${encodeURIComponent(n.id)}`;
-  if (primary && (nativeKind(n.name) || docKind(n.name))) return `${appUrl()}${openHref(n.id, n.name)}`;
+  if (primary && (nativeKind(n.name) || docKind(n.name) || extOf(n.name) === "fig")) return `${appUrl()}${openHref(n.id, n.name)}`;
   return `${appUrl()}/api/drive/file/${encodeURIComponent(n.id)}${acct ? `?${acct}` : ""}`;
 }
 
