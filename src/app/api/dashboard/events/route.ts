@@ -2,7 +2,7 @@
 //   event: ui      data: UiView     (on connect and after every change of the UI files or grants)
 //   event: reload  data: {}         (ui_reload: re-sync with Drive now)
 //   event: file    data: { fileId } (a Drive file shown on the Dashboard changed, e.g. a whiteboard)
-//   event: chat    data: ChatState  (on connect and whenever a turn, its progress, a pending
+//   event: chat    data: ChatState  (?session=<id>: that Assistant conversation; else the Widgets chat) (on connect and whenever a turn, its progress, a pending
 //                                    confirmation or the bridge status changes)
 //   event: live    data: { category, kind, title, body, ref, at }  (new mail / chat / calendar
 //                                    notifications, forwarded to mods that may read them)
@@ -10,7 +10,7 @@
 // command progress lives in the agent queue, so the chat state is re-checked every second.
 import { getSession } from "@/lib/auth";
 import { chatState } from "@/lib/dashboard/chat";
-import { subscribe } from "@/lib/dashboard/store";
+import { getChatSession, subscribe } from "@/lib/dashboard/store";
 import { jsonError } from "@/lib/meetings/http";
 import { subscribe as subscribeNotifications } from "@/lib/notifications/store";
 import { viewOf } from "@/lib/ui/service";
@@ -25,6 +25,9 @@ const PING_MS = 20_000;
 export async function GET(req: Request) {
   const session = await getSession();
   if (!session) return jsonError("unauthorized", 401);
+  const conversation = new URL(req.url).searchParams.get("session");
+  const sessionId = conversation ? (getChatSession(session.email, conversation)?.id ?? null) : null;
+  if (conversation && !sessionId) return jsonError("not_found", 404);
   const encoder = new TextEncoder();
 
   let cleanup = () => {};
@@ -51,7 +54,7 @@ export async function GET(req: Request) {
         if (!force && !busy && now - lastCheck < IDLE_TICK_MS) return;
         lastCheck = now;
         try {
-          const state = chatState(session);
+          const state = chatState(session, sessionId);
           busy = state.turns.some((t) => t.status === "queued" || t.status === "dispatched" || t.status === "needs_confirmation");
           const json = JSON.stringify(state);
           if (json !== lastChat) {

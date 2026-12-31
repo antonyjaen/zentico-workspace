@@ -6,10 +6,11 @@ import { bridgeStatus, pendingConfirmations } from "../mcp/agent";
 import type { Session } from "../session";
 import { listTurns } from "./store";
 
-export function chatState(session: Session): ChatState {
+/** sessionId: an Assistant conversation (already checked to be the user's); null = the Widgets chat. */
+export function chatState(session: Session, sessionId: string | null = null): ChatState {
   const bridge = bridgeStatus(session.email);
   return {
-    turns: listTurns(session.email),
+    turns: listTurns(session.email, undefined, sessionId),
     confirmations: pendingConfirmations(session.email, DASHBOARD_ROOM).map((c) => ({
       id: c.id,
       commandId: c.commandId,

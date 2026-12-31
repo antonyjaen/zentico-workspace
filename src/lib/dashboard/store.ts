@@ -121,6 +121,19 @@ const MIGRATIONS = [
   `,
   // The agent's steps for a finished turn (JSON array of AgentStep), kept after the command expires.
   `ALTER TABLE turns ADD COLUMN steps TEXT;`,
+  // Assistant conversations (/assistant). Their turns carry session_id; the Widgets chat keeps NULL.
+  `
+  CREATE TABLE chat_sessions (
+    id TEXT PRIMARY KEY,
+    user_email TEXT NOT NULL,
+    title TEXT NOT NULL,
+    created INTEGER NOT NULL,
+    updated INTEGER NOT NULL
+  );
+  CREATE INDEX chat_sessions_user ON chat_sessions(user_email, updated);
+  ALTER TABLE turns ADD COLUMN session_id TEXT;
+  CREATE INDEX turns_session ON turns(user_email, session_id, created);
+  `,
 ];
 
 function open(): Database {
@@ -223,12 +236,13 @@ function parseSteps(v: SQLValue | undefined): TurnView["steps"] {
   }
 }
 
-export function addTurn(email: string, text: string, commandId: string, status: TurnStatus): TurnView {
+export function addTurn(email: string, text: string, commandId: string, status: TurnStatus, sessionId: string | null = null): TurnView {
   const id = randomUUID();
   const now = Date.now();
   db()
-    .prepare("INSERT INTO turns (id, user_email, text, command_id, status, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .run(id, norm(email), text, commandId, status, now, now);
+    .prepare("INSERT INTO turns (id, user_email, text, command_id, status, created, updated, session_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(id, norm(email), text, commandId, status, now, now, sessionId);
+  if (sessionId) db().prepare("UPDATE chat_sessions SET updated = ? WHERE id = ? AND user_email = ?").run(now, sessionId, norm(email));
   publish(email, { type: "chat" });
   return { id, text, createdAt: now, commandId, status, progress: null, steps: [], result: null };
 }
@@ -237,11 +251,11 @@ export function addTurn(email: string, text: string, commandId: string, status: 
  * The user's latest turns (oldest first). Unfinished turns are refreshed from the command queue
  * (status, live progress); finished results are copied into the turn so the chat outlives the queue.
  */
-export function listTurns(email: string, limit = TURNS_SHOWN): TurnView[] {
+export function listTurns(email: string, limit = TURNS_SHOWN, sessionId: string | null = null): TurnView[] {
   const key = norm(email);
   const turns = db()
-    .prepare("SELECT * FROM turns WHERE user_email = ? ORDER BY created DESC LIMIT ?")
-    .all(key, limit)
+    .prepare("SELECT * FROM turns WHERE user_email = ? AND session_id IS ? ORDER BY created DESC LIMIT ?")
+    .all(key, sessionId, limit)
     .map(toTurn)
     .reverse();
   for (const t of turns) {
@@ -265,7 +279,61 @@ export function listTurns(email: string, limit = TURNS_SHOWN): TurnView[] {
   return turns;
 }
 
+/** Clears the Widgets chat (Assistant conversations are deleted one by one). */
 export function clearTurns(email: string): void {
-  db().prepare("DELETE FROM turns WHERE user_email = ?").run(norm(email));
+  db().prepare("DELETE FROM turns WHERE user_email = ? AND session_id IS NULL").run(norm(email));
   publish(email, { type: "chat" });
+}
+
+/* ------------------------------------------------- assistant conversations */
+
+export type ChatSession = { id: string; title: string; createdAt: number; updatedAt: number };
+export const SESSION_TITLE_MAX = 80;
+const SESSIONS_SHOWN = 200;
+const SESSION_ID = /^[0-9a-f-]{36}$/;
+
+const toSession = (r: Row): ChatSession => ({ id: s(r.id), title: s(r.title), createdAt: Number(r.created), updatedAt: Number(r.updated) });
+export const cleanSessionTitle = (t: string) => t.replace(/\s+/g, " ").trim().slice(0, SESSION_TITLE_MAX);
+
+export function listSessions(email: string): ChatSession[] {
+  return db()
+    .prepare("SELECT * FROM chat_sessions WHERE user_email = ? ORDER BY updated DESC LIMIT ?")
+    .all(norm(email), SESSIONS_SHOWN)
+    .map(toSession);
+}
+
+/** The user's conversation with this id, or null (also for malformed ids and other people's). */
+export function getChatSession(email: string, id: unknown): ChatSession | null {
+  if (typeof id !== "string" || !SESSION_ID.test(id)) return null;
+  const row = db().prepare("SELECT * FROM chat_sessions WHERE id = ? AND user_email = ?").get(id, norm(email));
+  return row ? toSession(row) : null;
+}
+
+export function createSession(email: string, title: string): ChatSession {
+  const id = randomUUID();
+  const now = Date.now();
+  const t = cleanSessionTitle(title) || "…";
+  db().prepare("INSERT INTO chat_sessions (id, user_email, title, created, updated) VALUES (?, ?, ?, ?, ?)").run(id, norm(email), t, now, now);
+  return { id, title: t, createdAt: now, updatedAt: now };
+}
+
+export function renameSession(email: string, id: string, title: string): boolean {
+  const t = cleanSessionTitle(title);
+  if (!t) return false;
+  return Number(db().prepare("UPDATE chat_sessions SET title = ? WHERE id = ? AND user_email = ?").run(t, id, norm(email)).changes) > 0;
+}
+
+/** Deletes a conversation and its turns (commands already sent keep running). */
+export function deleteSession(email: string, id: string): boolean {
+  const key = norm(email);
+  const gone = Number(db().prepare("DELETE FROM chat_sessions WHERE id = ? AND user_email = ?").run(id, key).changes) > 0;
+  if (gone) db().prepare("DELETE FROM turns WHERE user_email = ? AND session_id = ?").run(key, id);
+  publish(email, { type: "chat" });
+  return gone;
+}
+
+/** The conversation a queued command belongs to (null = the Widgets chat). */
+export function sessionOfCommand(email: string, commandId: string): string | null {
+  const row = db().prepare("SELECT session_id FROM turns WHERE command_id = ? AND user_email = ?").get(commandId, norm(email));
+  return row?.session_id == null ? null : s(row.session_id);
 }

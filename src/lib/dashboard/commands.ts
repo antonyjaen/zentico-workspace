@@ -8,7 +8,7 @@ import { agentNameFor, enqueueCommand, type CommandRow } from "../mcp/agent";
 import type { Session } from "../session";
 import { formatErrors, summarizeUi, UI_FOLDER } from "../ui/schema";
 import { chatWhereOf, getUiState, modAskOf, recordChatWhere } from "../ui/store";
-import { addTurn, listTurns } from "./store";
+import { addTurn, listTurns, sessionOfCommand } from "./store";
 
 const BAD_TEXT = /[\u0000-\u0008\u000b-\u001f\u007f]/g;
 export const cleanChatText = (text: string) => text.replace(BAD_TEXT, " ").trim().slice(0, CHAT_TEXT_MAX);
@@ -26,7 +26,7 @@ export function cleanWhere(v: unknown): ChatWhere | null {
 }
 
 /** Queues a chat message for the user's bridge and records it as a turn. */
-export function sendDashboardMessage(session: Session, text: string, timeZone: string | null, where: ChatWhere | null = null) {
+export function sendDashboardMessage(session: Session, text: string, timeZone: string | null, where: ChatWhere | null = null, sessionId: string | null = null) {
   const { command } = enqueueCommand({
     email: session.email,
     name: session.name,
@@ -37,7 +37,7 @@ export function sendDashboardMessage(session: Session, text: string, timeZone: s
     timeZone,
   });
   if (where) recordChatWhere(session.email, command.id, where.app, where.path);
-  return addTurn(session.email, text, command.id, command.status);
+  return addTurn(session.email, text, command.id, command.status, sessionId);
 }
 
 /** Recent chat turns handed to Claude as context (the newest is the request itself). */
@@ -76,7 +76,8 @@ export function dashboardPayload(c: CommandRow, appUrl: string): DashboardBridge
   const state = getUiState(c.userEmail);
   const ask = modAskOf(c.userEmail, c.id);
   const where = chatWhereOf(c.userEmail, c.id);
-  const earlier = listTurns(c.userEmail, CONTEXT_TURNS + 1).filter((t) => t.commandId !== c.id).slice(-CONTEXT_TURNS);
+  // Context comes from the same conversation (an Assistant session, or the Widgets chat).
+  const earlier = listTurns(c.userEmail, CONTEXT_TURNS + 1, sessionOfCommand(c.userEmail, c.id)).filter((t) => t.commandId !== c.id).slice(-CONTEXT_TURNS);
   const conversation = earlier.map((t) => ({
     at: new Date(t.createdAt).toISOString(),
     user: t.text.slice(0, 1000),

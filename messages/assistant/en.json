@@ -1,5 +1,7 @@
 {
-  "apps": { "assistant": "Assistant" },
+  "apps": {
+    "assistant": "Assistant"
+  },
   "assistant": {
     "title": "Assistant",
     "hello": "What can I help with?",
@@ -22,16 +24,51 @@
     "needSetup": "Connect your assistant first in Settings → Integrations.",
     "footer": "Actions that send, create or delete something ask for your confirmation.",
     "newChat": "New chat",
-    "clearConfirm": "Delete this chat?",
-    "clear": "Delete",
     "keep": "Cancel",
     "suggest": {
-      "mail": { "title": "Mail", "prompt": "Summarize the important emails I haven't read" },
-      "calendar": { "title": "Calendar", "prompt": "What's on my calendar this week?" },
-      "tasks": { "title": "Tasks", "prompt": "Which tasks are pending and which are due soon?" },
-      "drive": { "title": "Drive", "prompt": "Show me the documents I worked on recently" },
-      "design": { "title": "Design", "prompt": "Design a business card for Zentico" },
-      "meetings": { "title": "Meetings", "prompt": "Summarize my last meeting and its tasks" }
+      "mail": {
+        "title": "Mail",
+        "prompt": "Summarize the important emails I haven't read"
+      },
+      "calendar": {
+        "title": "Calendar",
+        "prompt": "What's on my calendar this week?"
+      },
+      "tasks": {
+        "title": "Tasks",
+        "prompt": "Which tasks are pending and which are due soon?"
+      },
+      "drive": {
+        "title": "Drive",
+        "prompt": "Show me the documents I worked on recently"
+      },
+      "design": {
+        "title": "Design",
+        "prompt": "Design a business card for Zentico"
+      },
+      "meetings": {
+        "title": "Meetings",
+        "prompt": "Summarize my last meeting and its tasks"
+      }
+    },
+    "search": "Search chats",
+    "history": "Chats",
+    "noChats": "No chats yet.",
+    "noMatches": "No chats match.",
+    "rename": "Rename",
+    "delete": "Delete",
+    "deleteConfirm": "Delete this chat?",
+    "openSidebar": "Show chats",
+    "closeSidebar": "Hide chats",
+    "copy": "Copy",
+    "copyFailed": "Couldn't copy.",
+    "retry": "Retry",
+    "groups": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "week": "Previous 7 days",
+      "month": "Previous 30 days",
+      "older": "Older"
     }
   }
 }
