@@ -14,7 +14,7 @@ import {
   Pencil,
   RotateCcw,
   Search,
-  Sparkles,
+  Bot,
   Square,
   SquarePen,
   Trash2,
@@ -23,7 +23,7 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CHAT_TEXT_MAX, isFinalTurn, type ChatState, type TurnView } from "../widgets/model";
 import { viewerTimeZone } from "../widgets/widgets";
 import { Answer } from "./Zui";
@@ -461,6 +461,14 @@ function Conversation({
     }
   };
 
+  // The box grows with what's written (wrapped lines too), up to 40% of the screen, then scrolls.
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [draft]);
+
   const running = last && !isFinalTurn(last.status);
   const empty = chat.turns.length === 0;
 
@@ -476,7 +484,7 @@ function Conversation({
         <textarea
           id="assistant-input"
           ref={input}
-          rows={Math.min(8, Math.max(1, draft.split("\n").length))}
+          rows={1}
           value={draft}
           maxLength={CHAT_TEXT_MAX}
           disabled={!ready}
@@ -490,7 +498,7 @@ function Conversation({
           }}
           placeholder={t("placeholder", { agent: agentName })}
           aria-label={t("placeholder", { agent: agentName })}
-          className="max-h-52 min-h-[24px] flex-1 resize-none self-center bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-mute"
+          className="max-h-[40vh] min-h-[24px] flex-1 resize-none self-center overflow-y-auto bg-transparent text-[15px] leading-relaxed text-ink outline-none placeholder:text-ink-mute"
         />
         {running && last?.commandId ? (
           <button type="button" onClick={() => cancel(last.commandId!)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink text-sheet" aria-label={t("stop")} title={t("stop")}>
@@ -566,7 +574,7 @@ function Conversation({
                 </div>
                 <div className="flex gap-3">
                   <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border border-line bg-sheet text-ink-soft" aria-hidden>
-                    <Sparkles size={14} />
+                    <Bot size={14} />
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col gap-3">
                     {confirmations.map((c) => (

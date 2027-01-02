@@ -1,4 +1,4 @@
-import { CalendarDays, ChartColumn, FolderClosed, LayoutGrid, Mail, MessageSquare, Sparkles, Users, Video, type LucideIcon } from "lucide-react";
+import { Bot, CalendarDays, ChartColumn, FolderClosed, LayoutGrid, Mail, MessageSquare, Users, Video, type LucideIcon } from "lucide-react";
 
 export type AppId = "assistant" | "mail" | "dashboard" | "widgets" | "chat" | "calendar" | "contacts" | "drive" | "meet";
 
@@ -13,7 +13,7 @@ export type AppId = "assistant" | "mail" | "dashboard" | "widgets" | "chat" | "c
  */
 export const APPS: { id: AppId; href: string; icon: LucideIcon; color: string; ready: boolean; pinned: boolean; rail?: boolean; match?: string[] }[] = [
   // A chat with the user's agent over the whole workspace, answering with generative UI.
-  { id: "assistant", href: "/assistant", icon: Sparkles, color: "var(--color-accent)", ready: true, pinned: true },
+  { id: "assistant", href: "/assistant", icon: Bot, color: "var(--color-accent)", ready: true, pinned: true },
   { id: "mail", href: "/mail", icon: Mail, color: "var(--color-app-mail)", ready: true, pinned: true },
   { id: "chat", href: "/chat", icon: MessageSquare, color: "var(--color-app-chat)", ready: true, pinned: true },
   // Widgets + a chat with the user's own Claude, who can customize it (the UI pages, /widgets/*).
