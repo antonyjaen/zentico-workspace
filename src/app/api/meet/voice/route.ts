@@ -10,14 +10,15 @@
 // - JSON { kind: "command-text" | "context-text", ... } (VoiceTextRequest): the same two, already
 //   transcribed in the user's browser (local Whisper on their GPU), so only text arrives: the
 //   command's meeting tail (`context`) is stored first, then the command is handled as above.
-// CPU Whisper takes ~11 s per clip, so clips wait in a queue where commands go first (see
-// enterClipQueue in src/lib/meetings/voice.ts).
+// Live clips use a small, fast model (liveWhisperConfig), warmed while the assistant panel is open
+// (/api/meet/voice/warm); clips wait in a queue where commands go first (see enterClipQueue in
+// src/lib/meetings/voice.ts).
 // Multipart fields: kind, room, file, mime, duration (ms), timeZone, contextMs (command only).
 import { NextResponse, type NextRequest } from "next/server";
 import { getSession } from "@/lib/auth";
 import { createCommand, cleanTimeZone, hasWriteToken } from "@/lib/meetings/claude-commands";
 import { jsonError, NO_STORE, sameOrigin } from "@/lib/meetings/http";
-import { transcribeAudio, whisperConfig } from "@/lib/meetings/transcribe";
+import { liveWhisperConfig, noteLiveModelUsed, transcribeAudio } from "@/lib/meetings/transcribe";
 import { clipLanguage, commandText, controlOf, enterClipQueue, learnLanguage, takeClipSlot, type ClipKind } from "@/lib/meetings/voice";
 import {
   addUtterance,
@@ -151,7 +152,7 @@ export async function POST(req: NextRequest) {
   if (!hasWriteToken(session.sub)) return jsonError("no_token", 412);
   // Transcribed in the browser: no Whisper needed here.
   if ((req.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) return handleText(req, session);
-  const cfg = whisperConfig();
+  const cfg = liveWhisperConfig();
   if (!cfg) return jsonError("not_configured", 503);
 
   let form: FormData;
@@ -210,6 +211,7 @@ export async function POST(req: NextRequest) {
         prompt: kind === "command" && !contextMs ? `${agentNameFor(session.email, pinned ?? "en")},` : undefined,
         language: pinned,
       });
+      noteLiveModelUsed();
     } finally {
       audio = null; // drop the clip right away
     }

@@ -18,6 +18,65 @@ export function whisperConfig(): WhisperConfig | null {
   };
 }
 
+/**
+ * Live clips (push-to-talk commands and "listens to the meeting" chunks): a small, fast model, since
+ * the big one (~11 s per clip on a 4-core CPU, plus ~20 s to load after 5 idle minutes) made the
+ * assistant wait. Recordings keep WHISPER_MODEL. WHISPER_LIVE_MODEL overrides.
+ */
+export function liveWhisperConfig(): WhisperConfig | null {
+  const cfg = whisperConfig();
+  return cfg && { ...cfg, model: process.env.WHISPER_LIVE_MODEL?.trim() || "Systran/faster-whisper-small" };
+}
+
+/** One second of silence, 16 kHz mono WAV: enough to make the server load a model. */
+function silentWav(): Uint8Array {
+  const rate = 16000;
+  const samples = rate;
+  const buf = Buffer.alloc(44 + samples * 2);
+  buf.write("RIFF", 0);
+  buf.writeUInt32LE(36 + samples * 2, 4);
+  buf.write("WAVEfmt ", 8);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(rate, 24);
+  buf.writeUInt32LE(rate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write("data", 36);
+  buf.writeUInt32LE(samples * 2, 40);
+  return new Uint8Array(buf);
+}
+
+const gw = globalThis as typeof globalThis & { __zwWhisperWarm?: { at: number; inflight: boolean } };
+const warm = (gw.__zwWhisperWarm ??= { at: 0, inflight: false });
+/** The Whisper server unloads an idle model after 5 minutes: touch it a bit more often. */
+const WARM_EVERY_MS = 4 * 60_000;
+
+/** Loads (or keeps loaded) the live model so the next command doesn't wait for it. Never throws. */
+export async function warmLiveModel(): Promise<void> {
+  const cfg = liveWhisperConfig();
+  if (!cfg || warm.inflight || Date.now() - warm.at < WARM_EVERY_MS) return;
+  warm.inflight = true;
+  try {
+    const form = new FormData();
+    form.set("file", new Blob([new Uint8Array(silentWav())], { type: "audio/wav" }), "warm.wav");
+    form.set("model", cfg.model);
+    form.set("response_format", "json");
+    form.set("vad_filter", "false");
+    const res = await fetch(`${cfg.url}/v1/audio/transcriptions`, { method: "POST", body: form, cache: "no-store", signal: AbortSignal.timeout(120_000) });
+    if (res.ok) warm.at = Date.now();
+    else console.error("[whisper] warming the live model answered", res.status);
+  } catch (e) {
+    console.error("[whisper] warming the live model failed:", e instanceof Error ? e.message : e);
+  } finally {
+    warm.inflight = false;
+  }
+}
+
+/** A live clip was just transcribed: the model is loaded, no need to warm it for a while. */
+export const noteLiveModelUsed = () => void (warm.at = Date.now());
+
 type WhisperSegment = {
   start?: number;
   end?: number;

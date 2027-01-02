@@ -702,6 +702,17 @@ export function useClaudeCommands(
   const localRef = useRef(local);
   localRef.current = local;
 
+  // While the assistant panel is open and clips go to the server, keep its transcription model
+  // loaded (it unloads after 5 idle minutes and takes ~20 s to come back).
+  const serverStt = !local.active;
+  useEffect(() => {
+    if (!opts.panelOpen || !serverStt) return;
+    const warm = () => void fetch("/api/meet/voice/warm", { method: "POST" }).catch(() => {});
+    warm();
+    const id = setInterval(warm, 4 * 60_000);
+    return () => clearInterval(id);
+  }, [opts.panelOpen, serverStt]);
+
   const postText = useCallback(
     (body: VoiceTextRequest) =>
       fetch("/api/meet/voice", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
