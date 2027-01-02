@@ -54,7 +54,13 @@ export function AddDomainPanel() {
           <li>{t("step2")}</li>
           <li>{t("step3")}</li>
         </ol>
-        <ErrorText code={error} />
+        {error && ["in_use", "invalid", "no_permission"].includes(error) ? (
+          <p role="alert" className="text-[13px] text-danger">
+            {t(`errors.${error}`)}
+          </p>
+        ) : (
+          <ErrorText code={error} />
+        )}
         <div>
           <button type="submit" className={primaryBtn} disabled={pending || !name.includes(".")}>
             {pending ? t("adding") : t("add")}

@@ -203,7 +203,12 @@
       "step3": "Crea las cuentas y los buzones compartidos recomendados.",
       "add": "Añadir dominio",
       "adding": "Añadiendo…",
-      "created": "{domain} se añadió. Publica abajo los registros DNS donde esté gestionado el dominio y después crea los <link>buzones recomendados</link>."
+      "created": "{domain} se añadió. Publica abajo los registros DNS donde esté gestionado el dominio y después crea los <link>buzones recomendados</link>.",
+      "errors": {
+        "in_use": "Ese dominio ya está en el servidor de correo.",
+        "invalid": "Escribe un dominio válido, como ejemplo.com.",
+        "no_permission": "El servidor de correo no permite crear dominios con la clave actual del espacio de trabajo. Hay que darle el permiso de crear dominios (sysDomainCreate)."
+      }
     },
     "recommended": {
       "title": "Buzones recomendados",

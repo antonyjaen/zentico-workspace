@@ -203,7 +203,12 @@
       "step3": "Create the accounts and the recommended shared mailboxes.",
       "add": "Add domain",
       "adding": "Adding…",
-      "created": "{domain} was added. Publish the DNS records below wherever the domain is managed, then create the <link>recommended mailboxes</link>."
+      "created": "{domain} was added. Publish the DNS records below wherever the domain is managed, then create the <link>recommended mailboxes</link>.",
+      "errors": {
+        "in_use": "That domain is already on the mail server.",
+        "invalid": "Enter a valid domain, like example.com.",
+        "no_permission": "The mail server doesn't allow creating domains with the workspace's current key. It needs the create-domain permission (sysDomainCreate)."
+      }
     },
     "recommended": {
       "title": "Recommended mailboxes",
