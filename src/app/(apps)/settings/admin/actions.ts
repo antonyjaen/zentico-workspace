@@ -34,8 +34,7 @@ import { audit, setOrgAiKey, setOrgAiPrices } from "@/lib/admin/store";
 import { getSession } from "@/lib/auth";
 import { checkMiniMaxKey, startHostedAgents } from "@/lib/mcp/hosted";
 import { isAdmin } from "@/lib/security/store";
-import { ADMIN_DOMAIN_COOKIE, resolveAdminDomain } from "@/lib/admin/tenant";
-import { cookies } from "next/headers";
+import { adminIdentity, resolveAdminDomain } from "@/lib/admin/tenant";
 
 export type AdminResult<T = object> = ({ ok: true } & T) | { ok: false; error: AdminErrorCode | "forbidden" | "rejected" | "unreachable" };
 
@@ -51,19 +50,11 @@ type Ctx = { email: string; domain: string };
  * the rest act on an address or id that is checked to belong to the current domain.
  */
 async function adminCtx(domain?: unknown): Promise<Ctx | null> {
-  const session = await getSession();
-  if (!session || !isAdmin(session.email)) return null;
+  const id = await adminIdentity();
+  if (!id) return null;
   if (domain !== undefined && typeof domain !== "string") return null;
-  const d = await resolveAdminDomain(session.email, domain as string | undefined);
-  return d ? { email: session.email.toLowerCase(), domain: d } : null;
-}
-
-/** Remembers which domain the admin is working on (the page URL carries it too). */
-export async function switchAdminDomainAction(domain: unknown): Promise<AdminResult> {
-  const c = await adminCtx(domain);
-  if (!c) return { ok: false, error: "forbidden" };
-  (await cookies()).set(ADMIN_DOMAIN_COOKIE, c.domain, { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 365 * 86_400 });
-  return { ok: true };
+  const d = await resolveAdminDomain(id, domain as string | undefined);
+  return d ? { email: id.admin, domain: d } : null;
 }
 
 const str = (v: unknown, max = 320) => (typeof v === "string" ? v.slice(0, max) : "");

@@ -5,7 +5,6 @@ import { Check, ChevronsUpDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { switchAdminDomainAction } from "./actions";
 
 export function DomainSwitcher({ domain, domains, tab }: { domain: string; domains: string[]; tab: string }) {
   const t = useTranslations("admin.switcher");
@@ -34,10 +33,7 @@ export function DomainSwitcher({ domain, domains, tab }: { domain: string; domai
   const pick = (d: string) => {
     setOpen(false);
     if (d === domain) return;
-    start(async () => {
-      await switchAdminDomainAction(d);
-      router.push(`/settings/admin?d=${encodeURIComponent(d)}&tab=${tab}`);
-    });
+    start(() => router.push(`/settings/admin?d=${encodeURIComponent(d)}&tab=${tab}`));
   };
 
   return (

@@ -4,14 +4,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminError, adminConfigured, getDomain, listAccounts, listGroups, listMailingLists, otpOn } from "@/lib/admin/stalwart";
 import { requireSession } from "@/lib/auth";
-import { isAdmin } from "@/lib/security/store";
 import { AccountsPanel, type AccountView } from "./AccountsPanel";
 import { DomainPanel } from "./DomainPanel";
 import { GroupsPanel } from "./GroupsPanel";
 import { ListsPanel, type ListView } from "./ListsPanel";
 import { AiPanel } from "./AiPanel";
 import { DomainSwitcher } from "./DomainSwitcher";
-import { manageableDomains, resolveAdminDomain } from "@/lib/admin/tenant";
+import { adminIdentity, manageableDomains, resolveAdminDomain } from "@/lib/admin/tenant";
 import { aiUsage, orgAiOf } from "@/lib/admin/store";
 import { workspaceKeyAvailable } from "@/lib/mcp/hosted";
 
@@ -26,14 +25,15 @@ export async function generateMetadata() {
 }
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; month?: string; d?: string }> }) {
-  const session = await requireSession();
-  if (!isAdmin(session.email)) notFound();
+  await requireSession();
+  const id = await adminIdentity();
+  if (!id) notFound();
   const t = await getTranslations("admin");
-  const me = session.email.toLowerCase();
+  const me = id.admin;
   const sp = await searchParams;
-  // The domain ("tenant") shown: ?d= when it is one they manage, else the last picked, else their own.
+  // The domain ("tenant") shown: ?d= when it is one they manage, else the active account's.
   const domains = await manageableDomains(me);
-  const domain = (sp.d ? await resolveAdminDomain(me, sp.d) : null) ?? (await resolveAdminDomain(me)) ?? domains[0];
+  const domain = (sp.d ? await resolveAdminDomain(id, sp.d) : null) ?? (await resolveAdminDomain(id)) ?? domains[0];
   const raw = sp.tab;
   const tab: Tab = (TABS as readonly string[]).includes(raw ?? "") ? (raw as Tab) : "accounts";
 
