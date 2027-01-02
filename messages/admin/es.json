@@ -7,7 +7,8 @@
       "accounts": "Cuentas",
       "groups": "Grupos",
       "lists": "Listas",
-      "domain": "Dominio"
+      "domain": "Dominio",
+      "ai": "Asistente"
     },
     "notConfigured": "La administración del dominio no está configurada en este espacio de trabajo. Falta la clave de administración del servidor de correo (STALWART_ADMIN_KEY).",
     "domainMissing": "El dominio {domain} no está en este servidor de correo.",
@@ -23,7 +24,9 @@
       "no_permission": "El servidor de correo no permite esta acción con la clave actual del espacio de trabajo. Hay que ampliar sus permisos.",
       "invalid": "Revisa los datos e inténtalo de nuevo.",
       "forbidden": "Solo los administradores pueden hacer esto.",
-      "failed": "No se pudo completar. Inténtalo de nuevo."
+      "failed": "No se pudo completar. Inténtalo de nuevo.",
+      "rejected": "MiniMax rechazó esta clave. Revísala e inténtalo de nuevo.",
+      "unreachable": "No se pudo contactar con MiniMax para comprobar la clave. Inténtalo en un momento."
     },
     "password": {
       "title": "Contraseña temporal de {email}",
@@ -152,6 +155,43 @@
       "plusOn": "Activas: el correo a nombre+lo-que-sea@{domain} llega al buzón de nombre@{domain}. Útil para registrarse en servicios y filtrar.",
       "plusOff": "Desactivadas.",
       "optional": "Opcional, sin configurar"
+    },
+    "ai": {
+      "keyTitle": "Clave de MiniMax de la organización",
+      "keyIntro": "El asistente integrado usa esta clave para todas las personas de tu dominio que no tengan una propia. Así la factura de MiniMax llega a la organización.",
+      "keyOn": "Clave de la organización",
+      "keyServer": "Usando la clave del servidor",
+      "keyNone": "Sin clave",
+      "keyOnHint": "Quien guardó su propia clave en Integraciones sigue usando la suya.",
+      "keyServerHint": "Ahora se usa la clave configurada en el servidor de Zentico. Guarda una clave de tu organización para usar la vuestra.",
+      "keyNoneHint": "Sin clave, solo pueden usar el asistente integrado quienes añadan una propia en Integraciones.",
+      "keyLabel": "Clave API de MiniMax",
+      "keyPlaceholder": "Pega la clave de la plataforma de MiniMax",
+      "keySave": "Comprobar y guardar",
+      "checking": "Comprobando…",
+      "replace": "Cambiar clave",
+      "remove": "Quitar clave",
+      "cancel": "Cancelar",
+      "removeBody": "Sin clave de la organización, solo podrán usar el asistente quienes tengan una propia. ¿Quitarla?",
+      "removeBodyServer": "Se volverá a usar la clave del servidor de Zentico. ¿Quitarla?",
+      "usageTitle": "Consumo del asistente",
+      "prevMonth": "Mes anterior",
+      "nextMonth": "Mes siguiente",
+      "usageIntro": "Tokens que usó el asistente integrado de cada persona. El coste es una estimación con los precios de abajo; la factura real la da MiniMax. No incluye bridges propios (Claude, Codex…) que corren en el ordenador de cada persona.",
+      "totalCost": "Coste estimado (organización)",
+      "requests": "Solicitudes",
+      "input": "Tokens de entrada",
+      "output": "Tokens de salida",
+      "cost": "Coste est.",
+      "person": "Persona",
+      "empty": "Nadie usó el asistente integrado este mes.",
+      "ownKey": "Clave propia",
+      "ownKeyHint": "Las filas con «Clave propia» las paga cada persona con su clave; no cuentan en el total de la organización.",
+      "pricesTitle": "Precios para la estimación",
+      "pricesIntro": "En USD por millón de tokens. Pon los de tu plan de MiniMax; el coste de todos los meses se recalcula con ellos.",
+      "priceIn": "Entrada (USD / 1M)",
+      "priceOut": "Salida (USD / 1M)",
+      "pricesSave": "Guardar precios"
     }
   }
 }

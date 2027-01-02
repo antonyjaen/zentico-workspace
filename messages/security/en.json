@@ -190,7 +190,10 @@
         "list_create": "Create list",
         "list_update": "Change list",
         "list_delete": "Delete list",
-        "domain_catchall": "Change mail to unknown addresses"
+        "domain_catchall": "Change mail to unknown addresses",
+        "ai_key_set": "Change the organization's MiniMax key",
+        "ai_key_removed": "Remove the organization's MiniMax key",
+        "ai_prices_set": "Change assistant prices"
       },
       "notApproved": "not approved"
     },

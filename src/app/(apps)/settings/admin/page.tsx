@@ -9,10 +9,13 @@ import { AccountsPanel, type AccountView } from "./AccountsPanel";
 import { DomainPanel } from "./DomainPanel";
 import { GroupsPanel } from "./GroupsPanel";
 import { ListsPanel, type ListView } from "./ListsPanel";
+import { AiPanel } from "./AiPanel";
+import { aiUsage, orgAiOf } from "@/lib/admin/store";
+import { workspaceKeyAvailable } from "@/lib/mcp/hosted";
 
 export const dynamic = "force-dynamic";
 
-const TABS = ["accounts", "groups", "lists", "domain"] as const;
+const TABS = ["accounts", "groups", "lists", "domain", "ai"] as const;
 type Tab = (typeof TABS)[number];
 
 export async function generateMetadata() {
@@ -20,21 +23,24 @@ export async function generateMetadata() {
   return { title: t("title") };
 }
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; month?: string }> }) {
   const session = await requireSession();
   if (!isAdmin(session.email)) notFound();
   const t = await getTranslations("admin");
   const me = session.email.toLowerCase();
   const domain = me.slice(me.lastIndexOf("@") + 1);
-  const raw = (await searchParams).tab;
+  const sp = await searchParams;
+  const raw = sp.tab;
   const tab: Tab = (TABS as readonly string[]).includes(raw ?? "") ? (raw as Tab) : "accounts";
 
   let body: React.ReactNode;
-  if (!adminConfigured()) {
+  if (tab === "ai") {
+    body = await aiPanel(domain, sp.month);
+  } else if (!adminConfigured()) {
     body = <Notice text={t("notConfigured")} />;
   } else {
     try {
-      body = await panel(tab, domain, me);
+      body = await panel(tab as Exclude<Tab, "ai">, domain, me);
     } catch (e) {
       if (!(e instanceof AdminError)) console.error("[admin] page failed:", e instanceof Error ? e.message : e);
       body = <Notice text={e instanceof AdminError && e.code === "not_found" ? t("domainMissing", { domain }) : t("loadFailed")} />;
@@ -80,7 +86,38 @@ function Notice({ text }: { text: string }) {
   return <p className="rounded-xl border border-line bg-sheet-muted px-4 py-3 text-[13.5px] leading-relaxed text-ink-soft">{text}</p>;
 }
 
-async function panel(tab: Tab, domain: string, me: string): Promise<React.ReactNode> {
+/** The assistant tab: works without the mail server's admin key (names are a nicety). */
+async function aiPanel(domain: string, rawMonth: string | undefined): Promise<React.ReactNode> {
+  const now = new Date().toISOString().slice(0, 7);
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(rawMonth ?? "") && rawMonth! <= now ? rawMonth! : now;
+  const [y, m] = month.split("-").map(Number);
+  const shift = (d: number) => new Date(Date.UTC(y, m - 1 + d, 1)).toISOString().slice(0, 7);
+  const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  const rows = aiUsage(domain, `${month}-01`, last);
+  let names = new Map<string, string>();
+  if (adminConfigured() && rows.length) {
+    try {
+      names = new Map((await listAccounts(domain)).map((a) => [a.email.toLowerCase(), a.name]));
+    } catch {
+      /* names are optional */
+    }
+  }
+  const org = orgAiOf(domain);
+  return (
+    <AiPanel
+      keyHint={org.hint}
+      serverKey={workspaceKeyAvailable()}
+      priceIn={org.priceIn}
+      priceOut={org.priceOut}
+      month={month}
+      prevMonth={shift(-1)}
+      nextMonth={month < now ? shift(1) : null}
+      usage={rows.map((r) => ({ ...r, name: names.get(r.email) || null }))}
+    />
+  );
+}
+
+async function panel(tab: Exclude<Tab, "ai">, domain: string, me: string): Promise<React.ReactNode> {
   switch (tab) {
     case "accounts": {
       const [accounts, groups] = await Promise.all([listAccounts(domain), listGroups(domain)]);

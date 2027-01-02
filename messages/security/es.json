@@ -190,7 +190,10 @@
         "list_create": "Crear lista",
         "list_update": "Cambiar lista",
         "list_delete": "Eliminar lista",
-        "domain_catchall": "Cambiar correo a direcciones inexistentes"
+        "domain_catchall": "Cambiar correo a direcciones inexistentes",
+        "ai_key_set": "Cambiar la clave de MiniMax de la organización",
+        "ai_key_removed": "Quitar la clave de MiniMax de la organización",
+        "ai_prices_set": "Cambiar precios del asistente"
       },
       "notApproved": "no aprobado"
     },

@@ -49,6 +49,33 @@ const MIGRATIONS = [
     created INTEGER NOT NULL
   );
   `,
+  // The organization's model key for the built-in assistant (sealed; hint = last characters, the
+  // only part ever shown back) and the prices admins use to estimate its cost, in USD per million
+  // tokens. Per email domain; used instead of the server's MINIMAX_API_KEY.
+  `
+  CREATE TABLE org_ai (
+    domain TEXT PRIMARY KEY,
+    sealed TEXT,
+    hint TEXT,
+    price_in REAL NOT NULL,
+    price_out REAL NOT NULL,
+    updated_by TEXT NOT NULL,
+    updated INTEGER NOT NULL
+  );
+  -- Tokens the built-in assistant used, per user, day (UTC, YYYY-MM-DD), whose key paid
+  -- (own = the user's, org = the organization's or the server's) and model.
+  CREATE TABLE ai_usage (
+    domain TEXT NOT NULL,
+    user_email TEXT NOT NULL,
+    day TEXT NOT NULL,
+    source TEXT NOT NULL,
+    model TEXT NOT NULL,
+    requests INTEGER NOT NULL,
+    input_tokens INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL,
+    PRIMARY KEY (domain, user_email, day, source, model)
+  );
+  `,
 ];
 
 function open(): Database {
@@ -147,4 +174,98 @@ export async function revealSecret(owner: string, id: string): Promise<{ label: 
   if (Number(row.created) < Date.now() - SECRET_TTL) return null;
   const secret = await unseal<string>(String(row.sealed));
   return secret ? { label: String(row.label), secret } : null;
+}
+
+/* ------------------------------------------------------------ assistant key */
+
+/** Default estimate, USD per million tokens (MiniMax's list price for its M-series models). */
+export const DEFAULT_PRICES = { in: 0.3, out: 1.2 } as const;
+
+export type OrgAi = { hint: string | null; priceIn: number; priceOut: number; updatedBy: string | null; updated: number | null };
+
+const orgAiRow = (domain: string) => db().prepare("SELECT * FROM org_ai WHERE domain = ?").get(norm(domain));
+
+export function orgAiOf(domain: string): OrgAi {
+  const r = orgAiRow(domain);
+  if (!r) return { hint: null, priceIn: DEFAULT_PRICES.in, priceOut: DEFAULT_PRICES.out, updatedBy: null, updated: null };
+  return {
+    hint: r.sealed ? String(r.hint ?? "") : null,
+    priceIn: Number(r.price_in),
+    priceOut: Number(r.price_out),
+    updatedBy: String(r.updated_by),
+    updated: Number(r.updated),
+  };
+}
+
+/** The organization's own key, unsealed; null when it has none. */
+export async function orgAiKey(domain: string): Promise<string | null> {
+  const r = orgAiRow(domain);
+  return r?.sealed ? ((await unseal<string>(String(r.sealed))) ?? null) : null;
+}
+
+export const orgHasAiKey = (domain: string) => !!orgAiRow(domain)?.sealed;
+export const anyOrgAiKey = () => db().prepare("SELECT 1 FROM org_ai WHERE sealed IS NOT NULL LIMIT 1").get() !== undefined;
+
+function upsertOrgAi(domain: string, by: string, patch: { sealed?: string | null; hint?: string | null; priceIn?: number; priceOut?: number }): void {
+  const cur = orgAiRow(domain);
+  db()
+    .prepare(
+      `INSERT INTO org_ai (domain, sealed, hint, price_in, price_out, updated_by, updated) VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(domain) DO UPDATE SET sealed = excluded.sealed, hint = excluded.hint, price_in = excluded.price_in,
+         price_out = excluded.price_out, updated_by = excluded.updated_by, updated = excluded.updated`,
+    )
+    .run(
+      norm(domain),
+      patch.sealed !== undefined ? patch.sealed : ((cur?.sealed as string | null) ?? null),
+      patch.hint !== undefined ? patch.hint : ((cur?.hint as string | null) ?? null),
+      patch.priceIn ?? (cur ? Number(cur.price_in) : DEFAULT_PRICES.in),
+      patch.priceOut ?? (cur ? Number(cur.price_out) : DEFAULT_PRICES.out),
+      norm(by),
+      Date.now(),
+    );
+}
+
+export async function setOrgAiKey(domain: string, key: string | null, by: string): Promise<void> {
+  upsertOrgAi(domain, by, key ? { sealed: await seal(key), hint: key.slice(-4) } : { sealed: null, hint: null });
+}
+
+export function setOrgAiPrices(domain: string, priceIn: number, priceOut: number, by: string): void {
+  upsertOrgAi(domain, by, { priceIn, priceOut });
+}
+
+/* ------------------------------------------------------------ assistant usage */
+
+export type UsageSource = "own" | "org";
+
+export function recordAiUsage(u: { email: string; source: UsageSource; model: string; input: number; output: number }): void {
+  const email = norm(u.email);
+  const domain = email.slice(email.lastIndexOf("@") + 1);
+  const day = new Date().toISOString().slice(0, 10);
+  db()
+    .prepare(
+      `INSERT INTO ai_usage (domain, user_email, day, source, model, requests, input_tokens, output_tokens) VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+       ON CONFLICT(domain, user_email, day, source, model) DO UPDATE SET requests = requests + 1,
+         input_tokens = input_tokens + excluded.input_tokens, output_tokens = output_tokens + excluded.output_tokens`,
+    )
+    .run(domain, email, day, u.source, u.model.slice(0, 100), Math.max(0, Math.round(u.input)), Math.max(0, Math.round(u.output)));
+}
+
+export type UsageRow = { email: string; source: UsageSource; requests: number; input: number; output: number; lastDay: string };
+
+/** Usage per user and key between two days (inclusive, YYYY-MM-DD). */
+export function aiUsage(domain: string, from: string, to: string): UsageRow[] {
+  return db()
+    .prepare(
+      `SELECT user_email, source, SUM(requests) AS r, SUM(input_tokens) AS i, SUM(output_tokens) AS o, MAX(day) AS d
+       FROM ai_usage WHERE domain = ? AND day >= ? AND day <= ? GROUP BY user_email, source ORDER BY user_email`,
+    )
+    .all(norm(domain), from, to)
+    .map((r) => ({
+      email: String(r.user_email),
+      source: r.source === "own" ? "own" : "org",
+      requests: Number(r.r),
+      input: Number(r.i),
+      output: Number(r.o),
+      lastDay: String(r.d),
+    }));
 }

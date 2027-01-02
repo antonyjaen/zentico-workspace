@@ -30,11 +30,12 @@ import {
   setSuspended,
   updateMailingList,
 } from "@/lib/admin/stalwart";
-import { audit } from "@/lib/admin/store";
+import { audit, setOrgAiKey, setOrgAiPrices } from "@/lib/admin/store";
 import { getSession } from "@/lib/auth";
+import { checkMiniMaxKey, startHostedAgents } from "@/lib/mcp/hosted";
 import { isAdmin } from "@/lib/security/store";
 
-export type AdminResult<T = object> = ({ ok: true } & T) | { ok: false; error: AdminErrorCode | "forbidden" };
+export type AdminResult<T = object> = ({ ok: true } & T) | { ok: false; error: AdminErrorCode | "forbidden" | "rejected" | "unreachable" };
 
 const PATH = "/settings/admin";
 const GB = 1024 ** 3;
@@ -276,4 +277,42 @@ export async function checkDnsAction(): Promise<AdminResult<{ checks: DnsCheck[]
   } catch (e) {
     return { ok: false, error: e instanceof AdminError ? e.code : "failed" };
   }
+}
+
+/* ------------------------------------------------------------ assistant (AI) */
+
+/** Sets the organization's MiniMax key for the built-in assistant, once MiniMax accepts it. */
+export async function setOrgAiKeyAction(raw: unknown): Promise<AdminResult<{ hint: string }>> {
+  const c = await adminCtx();
+  if (!c) return { ok: false, error: "forbidden" };
+  const key = str(raw, 700).trim();
+  const check = await checkMiniMaxKey(key);
+  if (check !== "ok") {
+    audit({ actor: c.email, domain: c.domain, action: "ai_key_set", target: c.domain, detail: `MiniMax: ${check}`, ok: false });
+    return { ok: false, error: check };
+  }
+  await setOrgAiKey(c.domain, key, c.email);
+  audit({ actor: c.email, domain: c.domain, action: "ai_key_set", target: c.domain, detail: `…${key.slice(-4)}`, ok: true });
+  startHostedAgents();
+  revalidatePath(PATH);
+  return { ok: true, hint: key.slice(-4) };
+}
+
+export async function removeOrgAiKeyAction(): Promise<AdminResult> {
+  return run("ai_key_removed", (c) => c.domain, async (c) => {
+    await setOrgAiKey(c.domain, null, c.email);
+    return {};
+  });
+}
+
+/** Prices (USD per million tokens) used to estimate what the assistant costs. */
+export async function setOrgAiPricesAction(input: { priceIn?: unknown; priceOut?: unknown }): Promise<AdminResult> {
+  const p = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1000 ? v : null);
+  const priceIn = p(input.priceIn);
+  const priceOut = p(input.priceOut);
+  return run("ai_prices_set", (c) => c.domain, async (c) => {
+    if (priceIn === null || priceOut === null) throw new AdminError("Invalid price.", "invalid");
+    setOrgAiPrices(c.domain, priceIn, priceOut, c.email);
+    return {};
+  }, `in ${priceIn} / out ${priceOut} USD per 1M tokens`);
 }

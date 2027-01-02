@@ -6,7 +6,7 @@ import { requireSession } from "@/lib/auth";
 import { seal, unseal } from "@/lib/crypto";
 import { removeModelKey, setHostedAgent, setModelKey } from "@/lib/mcp/agent";
 import { userTokens } from "@/lib/mcp/db";
-import { hostedAvailable, MINIMAX_BASE_URL, startHostedAgents } from "@/lib/mcp/hosted";
+import { checkMiniMaxKey, hostedAvailable, startHostedAgents } from "@/lib/mcp/hosted";
 import { createToken, type KeyAuth, MAX_EXPIRY_DAYS, reauthorizeToken, revokeToken, TokenError } from "@/lib/mcp/tokens";
 import { revokeGrant } from "@/lib/oidc";
 import { MCP_SETUP_COOKIE, type McpSetup, type Session } from "@/lib/session";
@@ -114,26 +114,8 @@ export type ModelKeyResult = { ok: true; hint: string } | { ok: false; error: "i
 export async function saveModelKeyAction(raw: unknown): Promise<ModelKeyResult> {
   const session = await requireSession();
   const key = typeof raw === "string" ? raw.trim() : "";
-  if (key.length < 20 || key.length > 600 || /\s/.test(key)) return { ok: false, error: "invalid" };
-  let res: Response;
-  try {
-    res = await fetch(`${MINIMAX_BASE_URL}/v1/messages`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: process.env.HOSTED_AGENT_MODEL?.trim() || "MiniMax-M3", max_tokens: 1, messages: [{ role: "user", content: "ping" }] }),
-      signal: AbortSignal.timeout(20_000),
-      cache: "no-store",
-    });
-  } catch {
-    return { ok: false, error: "unreachable" };
-  }
-  if (res.status === 401 || res.status === 403) return { ok: false, error: "rejected" };
-  if (!res.ok) {
-    // Never log the key; the status says enough.
-    console.error("[hosted] checking a user's MiniMax key answered", res.status);
-    if (res.status >= 500) return { ok: false, error: "unreachable" };
-    return { ok: false, error: "rejected" };
-  }
+  const check = await checkMiniMaxKey(key);
+  if (check !== "ok") return { ok: false, error: check };
   const hint = key.slice(-4);
   setModelKey(session.email, "minimax", await seal(key), hint);
   startHostedAgents();

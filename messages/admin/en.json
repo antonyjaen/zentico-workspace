@@ -7,7 +7,8 @@
       "accounts": "Accounts",
       "groups": "Groups",
       "lists": "Lists",
-      "domain": "Domain"
+      "domain": "Domain",
+      "ai": "Assistant"
     },
     "notConfigured": "Domain administration isn't set up on this workspace. The mail server admin key (STALWART_ADMIN_KEY) is missing.",
     "domainMissing": "The domain {domain} isn't on this mail server.",
@@ -23,7 +24,9 @@
       "no_permission": "The mail server doesn't allow this with the workspace's current key. Its permissions need to be extended.",
       "invalid": "Check the details and try again.",
       "forbidden": "Only admins can do this.",
-      "failed": "Couldn't complete it. Try again."
+      "failed": "Couldn't complete it. Try again.",
+      "rejected": "MiniMax rejected this key. Check it and try again.",
+      "unreachable": "Couldn't reach MiniMax to check the key. Try again in a moment."
     },
     "password": {
       "title": "Temporary password for {email}",
@@ -152,6 +155,43 @@
       "plusOn": "On: mail to name+anything@{domain} arrives in name@{domain}'s mailbox. Handy for signing up to services and filtering.",
       "plusOff": "Off.",
       "optional": "Optional, not set up"
+    },
+    "ai": {
+      "keyTitle": "Organization MiniMax key",
+      "keyIntro": "The built-in assistant uses this key for everyone in your domain who has no key of their own, so the MiniMax bill goes to the organization.",
+      "keyOn": "Organization key",
+      "keyServer": "Using the server's key",
+      "keyNone": "No key",
+      "keyOnHint": "People who saved their own key in Integrations keep using theirs.",
+      "keyServerHint": "The key configured on the Zentico server is used now. Save your organization's key to use your own.",
+      "keyNoneHint": "Without a key, only people who add their own in Integrations can use the built-in assistant.",
+      "keyLabel": "MiniMax API key",
+      "keyPlaceholder": "Paste the key from the MiniMax platform",
+      "keySave": "Check and save",
+      "checking": "Checking…",
+      "replace": "Change key",
+      "remove": "Remove key",
+      "cancel": "Cancel",
+      "removeBody": "Without an organization key, only people with their own key can use the assistant. Remove it?",
+      "removeBodyServer": "The Zentico server's key will be used again. Remove it?",
+      "usageTitle": "Assistant usage",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month",
+      "usageIntro": "Tokens each person's built-in assistant used. Cost is an estimate at the prices below; MiniMax's invoice is the real figure. Personal bridges (Claude, Codex…) running on people's own computers aren't included.",
+      "totalCost": "Estimated cost (organization)",
+      "requests": "Requests",
+      "input": "Input tokens",
+      "output": "Output tokens",
+      "cost": "Est. cost",
+      "person": "Person",
+      "empty": "Nobody used the built-in assistant this month.",
+      "ownKey": "Own key",
+      "ownKeyHint": "Rows marked “Own key” are paid by each person with their key and aren't in the organization total.",
+      "pricesTitle": "Prices for the estimate",
+      "pricesIntro": "In USD per million tokens. Use your MiniMax plan's; every month's cost is recalculated with them.",
+      "priceIn": "Input (USD / 1M)",
+      "priceOut": "Output (USD / 1M)",
+      "pricesSave": "Save prices"
     }
   }
 }

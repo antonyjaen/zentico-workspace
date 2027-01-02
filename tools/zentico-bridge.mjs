@@ -1061,7 +1061,7 @@ export async function openAiLoop({ base, key, model, system, prompt, tools, mcp,
 }
 
 /** The same loop for the Anthropic Messages API. */
-export async function anthropicLoop({ base, key, model, system, prompt, tools, mcp, maxSteps, toolTimeoutMs, signal, progress, fetchImpl = fetch }) {
+export async function anthropicLoop({ base, key, model, system, prompt, tools, mcp, maxSteps, toolTimeoutMs, signal, progress, onUsage, fetchImpl = fetch }) {
   const defs = tools.map((t) => ({ name: t.name, description: String(t.description ?? "").slice(0, 1000), input_schema: t.inputSchema ?? { type: "object", properties: {} } }));
   const messages = [{ role: "user", content: prompt }];
   const headers = { "x-api-key": key, "anthropic-version": "2023-06-01" };
@@ -1070,6 +1070,8 @@ export async function anthropicLoop({ base, key, model, system, prompt, tools, m
     const lastStep = step === maxSteps - 1;
     const body = { model, max_tokens: 4096, system, messages, ...(defs.length ? { tools: defs, tool_choice: { type: lastStep ? "none" : "auto" } } : {}) };
     const json = await postJson(fetchImpl, `${base}/v1/messages`, headers, body, signal);
+    // Token counts of each request, for whoever pays for the key (the workspace records them).
+    if (onUsage && json?.usage) onUsage(json.usage);
     const content = Array.isArray(json?.content) ? json.content : [];
     messages.push({ role: "assistant", content });
     const text = content

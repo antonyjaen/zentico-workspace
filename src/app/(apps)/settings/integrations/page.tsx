@@ -45,7 +45,7 @@ export default async function IntegrationsPage() {
           initial={claudeStatus(session)}
           audit={audit}
           hosted={hostedAvailable(session.email)}
-          workspaceKey={workspaceKeyAvailable()}
+          workspaceKey={workspaceKeyAvailable(session.email)}
           modelKeyHint={modelKeyOf(session.email)?.hint ?? null}
         />
       </div>
