@@ -2,12 +2,14 @@
 
 import {
   Archive,
+  AtSign,
   ChevronRight,
   Ellipsis,
   File,
   Folder,
+  Eye,
   Inbox,
-  Mails,
+  Layers,
   OctagonAlert,
   Plus,
   Send,
@@ -49,13 +51,6 @@ const OPEN_KEY = "zw_mail_nav_open";
 const ADD_MAILBOX_HREF = "/api/auth/login?add=1&keep=1&returnTo=%2Fmail";
 
 export type AccountInbox = { account: MailAccount; mailboxes: Mailbox[] };
-
-/** Lower-cased domain of an address ("" when it has none). */
-const domainOf = (a: MailAccount) => {
-  const email = a.email || "";
-  const at = email.lastIndexOf("@");
-  return at > 0 ? email.slice(at + 1).toLowerCase() : "";
-};
 
 /** Unread count shown on a folder row: drafts show their total, trash/junk nothing. */
 const folderCount = (m: Mailbox) => (m.role === "drafts" ? m.totalEmails : m.role === "trash" || m.role === "junk" ? 0 : m.unreadEmails);
@@ -224,7 +219,7 @@ export function MailboxNav({
                   <Icon size={16} aria-hidden className="shrink-0" />
                   <span className="flex-1 truncate">{folderLabel(m)}</span>
                   {count > 0 && (
-                    <span className="font-mono text-[12px] font-normal tabular-nums text-ink-mute lg:group-focus-within:invisible lg:group-hover:invisible">
+                    <span className="text-[12px] font-normal tabular-nums text-ink-mute lg:group-focus-within:invisible lg:group-hover:invisible">
                       {count}
                     </span>
                   )}
@@ -267,7 +262,11 @@ export function MailboxNav({
         </button>
       )}
 
-      {/* Labels */}
+    </>
+  );
+
+  const labelRows = (
+    <>
       <SectionHeader
         title={tn("labels")}
         action={
@@ -333,12 +332,12 @@ export function MailboxNav({
           href={`/mail/${m.id}?account=${encodeURIComponent(account.id)}`}
           aria-current={active ? "page" : undefined}
           {...dropProps(m, viewing === account.id && !active && !account.isReadOnly)}
-          style={{ paddingLeft: 12 + depth * 16 }}
+          style={{ paddingLeft: 10 + depth * 16 }}
           className={`${ROW} ${DROP_STYLE} ${rowTone(m)}`}
         >
           <Icon size={16} aria-hidden className="shrink-0" />
           <span className="flex-1 truncate">{folderLabel(m)}</span>
-          {count > 0 && <span className="font-mono text-[12px] font-normal tabular-nums text-ink-mute">{count}</span>}
+          {count > 0 && <span className="text-[12px] font-normal tabular-nums text-ink-mute">{count}</span>}
         </Link>
       );
     });
@@ -346,41 +345,9 @@ export function MailboxNav({
 
   const inboxUnread = (boxes: Mailbox[]) => boxes.find((m) => m.role === "inbox")?.unreadEmails ?? 0;
 
-  // Every address as one sidebar entry (the active one first), then grouped by domain so a dozen
-  // addresses across a few domains read as a few groups. One domain: no group headers.
-  type Entry = { account: MailAccount; unread: number; open: boolean; toggle: () => void; content: React.ReactNode };
-  const entries: Entry[] = [
-    ...(own.account
-      ? [
-          {
-            account: own.account,
-            unread: inboxUnread(own.mailboxes),
-            open: isOpen(own.account.id, true),
-            toggle: () => toggleOpen(own.account!.id, true),
-            content: ownFolders,
-          },
-        ]
-      : []),
-    ...others.map((s) => ({
-      account: s.account,
-      unread: inboxUnread(s.mailboxes),
-      open: isOpen(s.account.id, viewing === s.account.id),
-      toggle: () => toggleOpen(s.account.id, viewing === s.account.id),
-      content: otherFolders(s),
-    })),
-  ];
-  const domainGroups: { domain: string; entries: Entry[] }[] = [];
-  for (const e of entries) {
-    const domain = domainOf(e.account);
-    const group = domainGroups.find((g) => g.domain === domain);
-    if (group) group.entries.push(e);
-    else domainGroups.push({ domain, entries: [e] });
-  }
-  const renderEntry = (e: Entry, separated: boolean, hideDomain: boolean) => (
-    <AccountSection key={e.account.id} account={e.account} unread={e.unread} open={e.open} onToggle={e.toggle} separated={separated} hideDomain={hideDomain}>
-      {e.content}
-    </AccountSection>
-  );
+  // Mail is scoped to the tenant (the active account's domain), so the other entries are shared
+  // mailboxes and other signed-in addresses of the same domain: one section, local part only.
+  const ownDomain = (own.account?.email ?? "").split("@")[1]?.toLowerCase() ?? "";
 
   return (
     <nav className="flex min-h-0 flex-col gap-0.5 overflow-y-auto pr-2 pb-6" aria-label="Mailboxes">
@@ -389,52 +356,39 @@ export function MailboxNav({
           href="/mail/unified"
           aria-current={pathname === "/mail/unified" ? "page" : undefined}
           style={{ paddingLeft: 12 }}
-          className={`${ROW} mb-1.5 text-ink-soft aria-[current=page]:font-medium`}
+          className={`${ROW} text-ink-soft aria-[current=page]:font-medium`}
         >
-          <Mails size={16} aria-hidden className="shrink-0" />
+          <Layers size={16} aria-hidden className="shrink-0" />
           <span className="flex-1 truncate">{tn("unified")}</span>
         </Link>
       )}
 
-      {!own.account && ownFolders}
+      {ownFolders}
 
-      {domainGroups.length > 1
-        ? domainGroups.map((g, gi) => {
-            const key = `domain:${g.domain}`;
-            // Groups start open; collapsing one is remembered like an address section.
-            const open = isOpen(key, true);
-            const unread = g.entries.reduce((n, e) => n + e.unread, 0);
-            return (
-              <section key={key} className={gi > 0 || !own.account ? "mt-3 border-t border-line pt-2" : undefined}>
-                <button
-                  type="button"
-                  aria-expanded={open}
-                  onClick={() => toggleOpen(key, true)}
-                  title={g.domain || tn("otherDomain")}
-                  className="mb-0.5 flex h-10 w-full items-center gap-2 rounded-md pr-2 pl-3 text-left transition-colors duration-150 hover:bg-hover lg:h-7"
-                >
-                  <span className="min-w-0 flex-1 truncate font-mono text-[11px] uppercase tracking-[0.14em] text-ink-mute">
-                    {g.domain || tn("otherDomain")}
-                  </span>
-                  {!open && unread > 0 && <span className="shrink-0 font-mono text-[12px] tabular-nums text-ink-mute">{unread}</span>}
-                  <ChevronRight
-                    size={13}
-                    aria-hidden
-                    className={`shrink-0 text-ink-mute transition-transform duration-200 ease-[var(--ease-out-soft)] ${open ? "rotate-90" : ""}`}
-                  />
-                </button>
-                {open && <div className="flex flex-col gap-0.5 [&>section+section]:mt-2">{g.entries.map((e) => renderEntry(e, false, true))}</div>}
-              </section>
-            );
-          })
-        : entries.map((e, i) => renderEntry(e, i > 0 || !own.account, false))}
+      {others.length > 0 && (
+        <>
+          <SectionHeader title={tn("sharedSection")} />
+          {others.map((s) => (
+            <AccountSection
+              key={s.account.id}
+              account={s.account}
+              unread={inboxUnread(s.mailboxes)}
+              open={isOpen(s.account.id, viewing === s.account.id)}
+              onToggle={() => toggleOpen(s.account.id, viewing === s.account.id)}
+              hideDomain={!!ownDomain && s.account.email.toLowerCase().endsWith(`@${ownDomain}`)}
+            >
+              {otherFolders(s)}
+            </AccountSection>
+          ))}
+        </>
+      )}
+
+      {labelRows}
 
       {stale.map((email) => (
-        <section key={email} className="mt-2 border-t border-line pt-2">
-          <div title={email} className="flex h-10 items-center gap-2.5 pr-2 pl-2 text-[13.5px] text-ink-mute lg:h-8">
-            <span aria-hidden className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-dashed border-line-strong text-[10.5px] font-semibold uppercase leading-none">
-              {(email.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase()}
-            </span>
+        <div key={email} className="mt-2">
+          <div title={email} className="flex h-10 items-center gap-3 pr-2 pl-3 text-[13.5px] text-ink-mute lg:h-8">
+            <AtSign size={16} aria-hidden className="shrink-0" />
             <span className="min-w-0 flex-1 truncate">{email}</span>
           </div>
           <a
@@ -444,22 +398,21 @@ export function MailboxNav({
           >
             {tn("signInAgain")}
           </a>
-        </section>
+        </div>
       ))}
 
-      <div className="mt-4 border-t border-line pt-3">
+      <div className="mt-4 border-t border-line pt-2">
         {canAdd ? (
-          <a href={ADD_MAILBOX_HREF} style={{ paddingLeft: 12 }} className={`${ROW} text-ink-mute`}>
+          <a href={ADD_MAILBOX_HREF} title={tn("addMailboxHint")} style={{ paddingLeft: 12 }} className={`${ROW} text-ink-mute`}>
             <Plus size={16} aria-hidden className="shrink-0" />
             <span className="truncate">{tn("addMailbox")}</span>
           </a>
         ) : (
-          <span aria-disabled="true" style={{ paddingLeft: 12 }} className={`${ROW} cursor-not-allowed text-ink-mute opacity-60`}>
+          <span aria-disabled="true" title={tn("addMailboxLimit")} style={{ paddingLeft: 12 }} className={`${ROW} cursor-not-allowed text-ink-mute opacity-60`}>
             <Plus size={16} aria-hidden className="shrink-0" />
             <span className="truncate">{tn("addMailbox")}</span>
           </span>
         )}
-        <p className="pt-0.5 pr-3 pl-[40px] text-[12px] leading-snug text-ink-mute">{tn(canAdd ? "addMailboxHint" : "addMailboxLimit")}</p>
       </div>
 
       {error && (
@@ -473,20 +426,19 @@ export function MailboxNav({
 
 function SectionHeader({ title, action }: { title: string; action?: React.ReactNode }) {
   return (
-    <div className="mt-4 mb-0.5 flex h-10 lg:h-7 items-center justify-between pr-1 pl-3">
-      <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-mute">{title}</span>
+    <div className="mt-5 mb-0.5 flex h-10 lg:h-7 items-center justify-between pr-1 pl-3">
+      <span className="text-[11.5px] font-medium tracking-wide text-ink-mute uppercase">{title}</span>
       {action}
     </div>
   );
 }
 
-/** One address in the sidebar: avatar, address and inbox unread; folders when expanded. */
+/** A shared mailbox (or another address of the domain): its inbox unread; its folders when expanded. */
 function AccountSection({
   account,
   unread,
   open,
   onToggle,
-  separated,
   hideDomain,
   children,
 }: {
@@ -494,51 +446,34 @@ function AccountSection({
   unread: number;
   open: boolean;
   onToggle: () => void;
-  separated?: boolean;
-  /** Inside a domain group: show only the part before "@" (the group header names the domain). */
+  /** Same domain as the active account: show only the part before "@". */
   hideDomain?: boolean;
   children: React.ReactNode;
 }) {
   const tn = useTranslations("mailActions.nav");
   const label = account.email || account.name;
   const at = label.indexOf("@");
-  const own = account.kind === "own";
+  const Icon = account.isReadOnly ? Eye : account.kind === "shared" ? Users : AtSign;
+  const tag = account.isReadOnly ? tn("readOnlyTag") : account.kind === "shared" ? tn("sharedTag") : null;
   return (
-    <section className={separated ? "mt-2 border-t border-line pt-2" : undefined}>
+    <section>
       <button
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        title={account.name && account.name !== label ? `${account.name} · ${label}` : label}
-        className="flex h-10 w-full items-center gap-2.5 rounded-md pr-2 pl-2 text-left text-[13.5px] transition-colors duration-150 hover:bg-hover lg:h-8"
+        title={[account.name && account.name !== label ? account.name : null, label, tag].filter(Boolean).join(" · ")}
+        className="flex h-10 w-full items-center gap-3 rounded-md pr-2 pl-3 text-left text-[14px] text-ink-soft transition-colors duration-150 hover:bg-hover hover:text-ink lg:h-8"
       >
-        <span
-          aria-hidden
-          className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10.5px] font-semibold uppercase leading-none ${
-            own ? "bg-ink text-sheet" : "border border-line-strong text-ink-soft"
-          }`}
-        >
-          {(label.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase()}
-        </span>
-        {/* Same-name addresses differ only by domain: shorten the local part, never the domain. */}
-        <span className="flex min-w-0 flex-1 font-medium text-ink">
-          <span className="truncate">{at > 0 ? label.slice(0, at) : label}</span>
-          {at > 0 && !hideDomain && <span className="shrink-0">{label.slice(at)}</span>}
-        </span>
-        {(account.kind === "shared" || account.isReadOnly) && (
-          <span title={tn(account.isReadOnly ? "readOnlyTag" : "sharedTag")} className="shrink-0 text-ink-mute">
-            <Users size={13} aria-hidden />
-            <span className="sr-only">{tn(account.isReadOnly ? "readOnlyTag" : "sharedTag")}</span>
-          </span>
-        )}
-        {unread > 0 && <span className="shrink-0 font-mono text-[12px] tabular-nums text-ink-mute">{unread}</span>}
+        <Icon size={16} aria-hidden className="shrink-0" />
+        <span className="min-w-0 flex-1 truncate">{at > 0 && hideDomain ? label.slice(0, at) : label}</span>
+        {!open && unread > 0 && <span className="shrink-0 text-[12px] tabular-nums text-ink-mute">{unread}</span>}
         <ChevronRight
           size={14}
           aria-hidden
           className={`shrink-0 text-ink-mute transition-transform duration-200 ease-[var(--ease-out-soft)] ${open ? "rotate-90" : ""}`}
         />
       </button>
-      {open && <div className="mt-0.5 flex flex-col gap-0.5">{children}</div>}
+      {open && <div className="mt-0.5 ml-[19px] flex flex-col gap-0.5 border-l border-line pl-1">{children}</div>}
     </section>
   );
 }

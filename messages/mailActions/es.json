@@ -114,7 +114,8 @@
         "tooMany": "Has alcanzado el límite de etiquetas.",
         "forbidden": "No tienes permiso para hacer eso.",
         "generic": "No ha funcionado. Inténtalo de nuevo."
-      }
+      },
+      "sharedSection": "Buzones compartidos"
     },
     "labels": {
       "label": "Etiquetar",

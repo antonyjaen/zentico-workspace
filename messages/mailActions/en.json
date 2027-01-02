@@ -114,7 +114,8 @@
         "tooMany": "You've reached the label limit.",
         "forbidden": "You don't have permission to do that.",
         "generic": "That didn't work. Please try again."
-      }
+      },
+      "sharedSection": "Shared mailboxes"
     },
     "labels": {
       "label": "Label",
