@@ -30,6 +30,9 @@ export type AccountView = {
 
 const GB = 1024 ** 3;
 
+/** Addresses most organizations want, suggested while missing (postmaster@ and abuse@ are expected by other mail servers). */
+const RECOMMENDED = ["info", "soporte", "ventas", "facturas", "postmaster", "abuse"] as const;
+
 export function AccountsPanel({ domain, me, accounts }: { domain: string; me: string; accounts: AccountView[] }) {
   const t = useTranslations("admin.accounts");
   const [query, setQuery] = useState("");
@@ -75,6 +78,8 @@ export function AccountsPanel({ domain, me, accounts }: { domain: string; me: st
         />
       )}
 
+      <Recommended domain={domain} accounts={accounts} onCreated={setRevealed} />
+
       <div className="relative">
         <Search size={15} aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-mute" />
         <label htmlFor="adm-search" className="sr-only">
@@ -101,6 +106,40 @@ export function AccountsPanel({ domain, me, accounts }: { domain: string; me: st
         </ul>
       )}
     </section>
+  );
+}
+
+/** Suggested accounts still missing in the domain, created with one click (temporary password shown once). */
+function Recommended({ domain, accounts, onCreated }: { domain: string; accounts: AccountView[]; onCreated: (r: { email: string; password: string }) => void }) {
+  const t = useTranslations("admin.recommended");
+  const { pending, error, run } = useAdminAction();
+  const taken = new Set(accounts.flatMap((a) => [a.email, ...a.aliases]));
+  const missing = RECOMMENDED.filter((l) => !taken.has(`${l}@${domain}`));
+  if (!missing.length) return null;
+  return (
+    <div className="rounded-xl border border-line bg-sheet-muted px-4 py-3">
+      <h3 className="text-[13.5px] font-medium text-ink">{t("title")}</h3>
+      <p className="mt-0.5 max-w-xl text-[12.5px] leading-relaxed text-ink-mute">{t("intro")}</p>
+      <ul className="mt-2 flex flex-wrap gap-2">
+        {missing.map((l) => (
+          <li key={l}>
+            <button
+              type="button"
+              disabled={pending}
+              title={t(`why.${l}`)}
+              onClick={() => run(() => createAccountAction(domain, l, t(`names.${l}`)), (r) => onCreated({ email: r.email, password: r.password }))}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-sheet px-2.5 text-[13px] text-ink transition-colors hover:bg-hover disabled:opacity-60"
+            >
+              <Plus size={14} aria-hidden className="text-ink-mute" />
+              {l}@{domain}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-1">
+        <ErrorText code={error} />
+      </div>
+    </div>
   );
 }
 

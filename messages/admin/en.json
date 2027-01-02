@@ -208,6 +208,26 @@
         "invalid": "Enter a valid domain, like example.com.",
         "no_permission": "The mail server doesn't allow creating domains with the workspace's current key. It needs the create-domain permission (sysDomainCreate)."
       }
+    },
+    "recommended": {
+      "title": "Recommended accounts",
+      "intro": "Addresses almost every organization uses. Each one is created as an account with a temporary password you'll see once. Hover to see what it's for.",
+      "names": {
+        "info": "Information",
+        "soporte": "Support",
+        "ventas": "Sales",
+        "facturas": "Billing",
+        "postmaster": "Postmaster",
+        "abuse": "Abuse"
+      },
+      "why": {
+        "info": "General contact from the website.",
+        "soporte": "Customer help.",
+        "ventas": "Quotes and new customers.",
+        "facturas": "Invoices and payments.",
+        "postmaster": "Other mail servers expect it; the domain's DMARC and TLS reports arrive here.",
+        "abuse": "Other servers expect it to report spam or abuse."
+      }
     }
   }
 }

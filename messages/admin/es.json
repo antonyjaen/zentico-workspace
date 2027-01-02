@@ -208,6 +208,26 @@
         "invalid": "Escribe un dominio válido, como ejemplo.com.",
         "no_permission": "El servidor de correo no permite crear dominios con la clave actual del espacio de trabajo. Hay que darle el permiso de crear dominios (sysDomainCreate)."
       }
+    },
+    "recommended": {
+      "title": "Cuentas recomendadas",
+      "intro": "Direcciones que casi todas las organizaciones usan. Cada una se crea como cuenta con una contraseña temporal que verás una sola vez. Pasa el ratón por encima para ver para qué sirve.",
+      "names": {
+        "info": "Información",
+        "soporte": "Soporte",
+        "ventas": "Ventas",
+        "facturas": "Facturas",
+        "postmaster": "Postmaster",
+        "abuse": "Abuso"
+      },
+      "why": {
+        "info": "Contacto general de la web.",
+        "soporte": "Ayuda a clientes.",
+        "ventas": "Presupuestos y nuevos clientes.",
+        "facturas": "Facturas y pagos.",
+        "postmaster": "Lo esperan otros servidores de correo; aquí llegan los informes DMARC y TLS del dominio.",
+        "abuse": "Lo esperan otros servidores para avisar de spam o abusos."
+      }
     }
   }
 }

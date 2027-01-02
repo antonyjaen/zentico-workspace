@@ -315,7 +315,7 @@ export const ADMIN_TOOLS: Tool[] = [
     name: "admin_domain_status",
     admin: true,
     description:
-      "Admins only: checks a domain's setup: each DNS record the mail server needs against public DNS (ok / missing / different).",
+      "Admins only: checks a domain's setup: each DNS record the mail server needs against public DNS (ok / missing / different), and which recommended accounts (info@, soporte@, ventas@, facturas@, postmaster@, abuse@) don't exist yet (create them with admin_create_account).",
     inputSchema: { type: "object", properties: { domain: DOMAIN } },
     async run(args, ctx) {
       const domain = await domainFor(ctx, args);
@@ -323,10 +323,13 @@ export const ADMIN_TOOLS: Tool[] = [
         throw e instanceof AdminError ? new ToolError(e.message) : e;
       });
       const checks = await checkDns(info.records.filter((r) => r.type !== "TLSA"));
+      const have = new Set((await listAccounts(domain).catch(() => [])).flatMap((x) => [x.email.toLowerCase(), ...x.aliases]));
+      const recommended = ["info", "soporte", "ventas", "facturas", "postmaster", "abuse"].filter((l) => !have.has(`${l}@${domain}`));
       return {
         domain,
         dnsProblems: checks.filter((c) => c.status !== "ok").map((c) => ({ type: c.type, name: c.name, expected: c.value, status: c.status, found: c.found })),
         dnsOk: checks.filter((c) => c.status === "ok").length,
+        recommendedAccountsMissing: recommended.map((l) => `${l}@${domain}`),
         catchAll: info.catchAll,
         url: `/settings/admin?d=${domain}&tab=domain`,
       };
