@@ -10,6 +10,7 @@
 import { env } from "@/lib/env";
 import { bridgePayload } from "@/lib/meetings/claude-commands";
 import { agentNameFor, bridgeConnected, bridgeSeen, claimQueued, onWake, statusesOf } from "@/lib/mcp/agent";
+import { replaceAutoAssistant } from "@/lib/mcp/auto-assistant";
 import { bearerOf, verifyToken } from "@/lib/mcp/tokens";
 
 export const runtime = "nodejs";
@@ -65,6 +66,8 @@ export async function GET(req: Request) {
       };
 
       const disconnected = bridgeConnected(email, row.id, client);
+      // Connecting their own bridge replaces the organization's built-in assistant.
+      replaceAutoAssistant(email);
       const unsubscribe = onWake(email, () => setTimeout(pump, 0));
       let lastVerify = Date.now();
       const tick = setInterval(pump, TICK_MS);

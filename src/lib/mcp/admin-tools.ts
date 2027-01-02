@@ -6,7 +6,6 @@
 // Passwords never reach the model: they are kept sealed and the admin reveals them once from a
 // card in the chat (```zui {"type":"secret"} block, POST /api/admin/secrets/<id>).
 import { checkDns } from "../admin/dns";
-import { RECOMMENDED_MAILBOXES } from "../admin/recommended";
 import { manageableDomains } from "../admin/tenant";
 import {
   AdminError,
@@ -14,7 +13,6 @@ import {
   createDomain,
   createGroup,
   findGroup,
-  freeLocalParts,
   getDomain,
   listGroups,
   setGroupMember,
@@ -298,7 +296,7 @@ export const ADMIN_TOOLS: Tool[] = [
     admin: true,
     write: true,
     description:
-      "Admins only: adds a new email domain (a new tenant) to the mail server. Returns the DNS records the domain owner must publish at their DNS provider (MX, SPF, DKIM, DMARC…) and the recommended shared mailboxes to create next (admin_create_shared_mailbox). Mail won't arrive until the MX record is published.",
+      "Admins only: adds a new email domain (a new tenant) to the mail server. Returns the DNS records the domain owner must publish at their DNS provider (MX, SPF, DKIM, DMARC…). Mail won't arrive until the MX record is published.",
     inputSchema: { type: "object", properties: { domain: S('The domain name, like "example.com".') }, required: ["domain"] },
     async run(args, ctx) {
       if (!isAdmin(ctx.session.email)) throw new ToolError("Only workspace admins can use admin tools.");
@@ -308,9 +306,8 @@ export const ADMIN_TOOLS: Tool[] = [
       return {
         created: domain,
         dnsToPublish: info?.records.filter((r) => r.type !== "TLSA").map((r) => ({ type: r.type, name: r.name, value: r.value })) ?? [],
-        recommendedMailboxes: RECOMMENDED_MAILBOXES.map((m) => `${m.local}@${domain}`),
         url: `/settings/admin?d=${domain}&tab=domain`,
-        next: "Tell the admin to publish these DNS records, then offer to create the recommended shared mailboxes.",
+        next: "Tell the admin to publish these DNS records where the domain is managed.",
       };
     },
   },
@@ -318,7 +315,7 @@ export const ADMIN_TOOLS: Tool[] = [
     name: "admin_domain_status",
     admin: true,
     description:
-      "Admins only: checks a domain's setup: each DNS record the mail server needs against public DNS (ok / missing / different), and which recommended shared mailboxes (info@, soporte@, ventas@, facturacion@, postmaster@, abuse@) don't exist yet.",
+      "Admins only: checks a domain's setup: each DNS record the mail server needs against public DNS (ok / missing / different).",
     inputSchema: { type: "object", properties: { domain: DOMAIN } },
     async run(args, ctx) {
       const domain = await domainFor(ctx, args);
@@ -326,12 +323,10 @@ export const ADMIN_TOOLS: Tool[] = [
         throw e instanceof AdminError ? new ToolError(e.message) : e;
       });
       const checks = await checkDns(info.records.filter((r) => r.type !== "TLSA"));
-      const missing = await freeLocalParts(domain, RECOMMENDED_MAILBOXES.map((m) => m.local)).catch(() => []);
       return {
         domain,
         dnsProblems: checks.filter((c) => c.status !== "ok").map((c) => ({ type: c.type, name: c.name, expected: c.value, status: c.status, found: c.found })),
         dnsOk: checks.filter((c) => c.status === "ok").length,
-        recommendedMailboxesMissing: missing.map((l) => `${l}@${domain}`),
         catchAll: info.catchAll,
         url: `/settings/admin?d=${domain}&tab=domain`,
       };
@@ -342,7 +337,7 @@ export const ADMIN_TOOLS: Tool[] = [
     admin: true,
     write: true,
     description:
-      "Admins only: creates a shared mailbox (a group like soporte@ or ventas@ that its members can open) in a domain, optionally adding members (accounts of the same domain). Recommended for every domain: info, soporte, ventas, facturacion, postmaster, abuse.",
+      "Admins only: creates a shared mailbox (a group like soporte@ or ventas@ that its members can open) in a domain, optionally adding members (accounts of the same domain).",
     inputSchema: {
       type: "object",
       properties: {

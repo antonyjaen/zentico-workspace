@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { requireSession } from "@/lib/auth";
 import { seal, unseal } from "@/lib/crypto";
-import { removeModelKey, setHostedAgent, setModelKey } from "@/lib/mcp/agent";
+import { removeModelKey, setAssistantOptOut, setHostedAgent, setModelKey } from "@/lib/mcp/agent";
+import { AUTO_TOKEN_NAME } from "@/lib/mcp/auto-assistant";
 import { userTokens } from "@/lib/mcp/db";
 import { checkMiniMaxKey, hostedAvailable, startHostedAgents } from "@/lib/mcp/hosted";
 import { createToken, type KeyAuth, MAX_EXPIRY_DAYS, reauthorizeToken, revokeToken, TokenError } from "@/lib/mcp/tokens";
@@ -71,7 +72,10 @@ export async function createTokenAction(input: { name: unknown; scope: unknown; 
 export async function revokeTokenAction(id: unknown): Promise<{ ok: boolean }> {
   const session = await requireSession();
   if (typeof id !== "string" || !ID.test(id)) return { ok: false };
+  // Revoking the organization's assistant turns it off for good (it isn't made again).
+  const auto = userTokens(session.sub).find((t) => t.id === id)?.name === AUTO_TOKEN_NAME;
   const ok = await revokeToken(id, session.sub);
+  if (ok && auto) setAssistantOptOut(session.email, true);
   revalidatePath("/settings/integrations");
   return { ok };
 }
@@ -100,6 +104,7 @@ export async function enableHostedAction(id: unknown): Promise<{ ok: boolean }> 
   const row = userTokens(session.sub).find((t) => t.id === id);
   if (!row || row.scope !== "write") return { ok: false };
   setHostedAgent(session.email, row.id);
+  setAssistantOptOut(session.email, false);
   startHostedAgents();
   revalidatePath("/settings/integrations");
   return { ok: true };

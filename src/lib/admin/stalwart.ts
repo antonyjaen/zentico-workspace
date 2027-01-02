@@ -273,12 +273,6 @@ async function takenAddresses(domain: string): Promise<Set<string>> {
   return taken;
 }
 
-/** Which of these addresses before the @ are still free in the domain. */
-export async function freeLocalParts(domain: string, locals: readonly string[]): Promise<string[]> {
-  const taken = await takenAddresses(domain);
-  return locals.filter((l) => !taken.has(`${l}@${domain.toLowerCase()}`));
-}
-
 async function assertFree(domain: string, local: string) {
   if ((await takenAddresses(domain)).has(`${local}@${domain}`)) throw new AdminError(`${local}@${domain} is already in use.`, "in_use");
 }
@@ -659,4 +653,34 @@ export async function updateOwnProfile(email: string, patch: { name?: string; lo
   if (patch.locale !== undefined) p.locale = patch.locale;
   if (patch.timeZone !== undefined) p.timeZone = patch.timeZone;
   if (Object.keys(p).length) await updateAccount(account.id, p);
+}
+
+/* ------------------------------------------------------- keys for the assistant */
+
+// Same grant as a user-made MCP token (lib/mcp/credential.ts): authenticate plus data permissions,
+// and destroying API keys so revoking the token can delete its own key.
+const KEY_KEEP = /^(authenticate$|jmap|email|calendar|dav)/;
+let adminPermsCache: { at: number; list: string[] } | null = null;
+
+async function adminPermissions(): Promise<string[]> {
+  if (adminPermsCache && Date.now() - adminPermsCache.at < SESSION_TTL) return adminPermsCache.list;
+  const res = await fetch(`${env.issuer}/api/account`, { headers: { Authorization: `Bearer ${key()}` }, cache: "no-store" });
+  if (!res.ok) throw new AdminError(`The mail server refused the admin key (${res.status}).`);
+  const body = (await res.json()) as { permissions?: unknown };
+  const list = Array.isArray(body.permissions) ? body.permissions.filter((p): p is string => typeof p === "string") : [];
+  adminPermsCache = { at: Date.now(), list };
+  return list;
+}
+
+/**
+ * Creates an API key inside someone's account (the admin key needs sysApiKeyCreate), so the
+ * built-in assistant can act as them without them setting anything up.
+ */
+export async function createApiKeyFor(accountId: string, description: string): Promise<{ apiKey: string; id: string; accountId: string }> {
+  const granted = Object.fromEntries((await adminPermissions()).filter((p) => KEY_KEEP.test(p) || p === "sysApiKeyDestroy").map((p) => [p, true] as const));
+  const r = await admin("x:ApiKey/set", { accountId, create: { k: { description: description.slice(0, 100), permissions: { "@type": "Replace", permissions: granted } } } });
+  const made = (r.created as Record<string, { id?: string; secret?: string }> | undefined)?.k;
+  if (made?.id && made.secret?.startsWith("API_")) return { apiKey: made.secret, id: String(made.id), accountId };
+  const detail = setError(r, "notCreated", "k");
+  throw new AdminError(`The mail server did not create the key (${detail ?? "unknown"}).`, codeOf(detail));
 }

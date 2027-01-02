@@ -69,7 +69,8 @@ const looksLikeEmail = (v: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
  * Every mail account across the accounts signed in on this browser: the active one's own mailbox,
  * then the other signed-in mailboxes (most recently used first), then shared mailboxes by name.
  * An account reachable from several sign-ins is listed once, under the sign-in it belongs to (else
- * the active one). Inside an explicit session (MCP) only that session's accounts.
+ * the active one). Only the active account's domain (the tenant). Inside an explicit session (MCP)
+ * only that session's accounts.
  */
 export async function getMailAccounts(): Promise<MailAccount[]> {
   const slots = await signedInJmapSessions();
@@ -96,7 +97,13 @@ export async function getMailAccounts(): Promise<MailAccount[]> {
       });
     }
   });
+  // Tenant: only the mailboxes of the active account's domain (switch domain at the top left to
+  // see another's). Shared mailboxes whose address isn't known stay.
+  const activeEmail = slots.find((x) => x.active)?.email ?? "";
+  const tenant = activeEmail.slice(activeEmail.lastIndexOf("@") + 1).toLowerCase();
+  const inTenant = (a: MailAccount) => a.kind === "own" || !tenant || !a.email || a.email.endsWith(`@${tenant}`);
   return [...byId.values()]
+    .filter(inTenant)
     .sort(
       (a, b) =>
         KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||

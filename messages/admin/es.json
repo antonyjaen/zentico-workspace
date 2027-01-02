@@ -93,8 +93,7 @@
       "aliases": "Alias",
       "aliasPlaceholder": "nombre o nombre@{domain}",
       "delete": "Eliminar grupo",
-      "deleteBody": "Se eliminará el grupo {email} y todo el correo de su buzón compartido. Los miembros conservan sus cuentas. No se puede deshacer.",
-      "recommendedHint": "Pasa el ratón por cada dirección para ver para qué sirve."
+      "deleteBody": "Se eliminará el grupo {email} y todo el correo de su buzón compartido. Los miembros conservan sus cuentas. No se puede deshacer."
     },
     "lists": {
       "title": "Listas de correo",
@@ -163,7 +162,7 @@
       "keyOn": "Clave de la organización",
       "keyServer": "Usando la clave del servidor",
       "keyNone": "Sin clave",
-      "keyOnHint": "Quien guardó su propia clave en Integraciones sigue usando la suya.",
+      "keyOnHint": "Con la clave activa, todas las personas del dominio tienen el asistente integrado activado al entrar en Zentico, sin configurar nada. Si alguien prefiere un bridge (Claude, Codex…) o su propia clave, puede cambiarlo en Integraciones.",
       "keyServerHint": "Ahora se usa la clave configurada en el servidor de Zentico. Guarda una clave de tu organización para usar la vuestra.",
       "keyNoneHint": "Sin clave, solo pueden usar el asistente integrado quienes añadan una propia en Integraciones.",
       "keyLabel": "Clave API de MiniMax",
@@ -200,35 +199,14 @@
       "label": "Dominio",
       "step1": "Se crea en el servidor de correo con sus claves DKIM.",
       "step2": "Después verás los registros DNS que hay que publicar donde esté gestionado el dominio (MX, SPF, DKIM, DMARC…). Hasta publicar el MX no llega correo.",
-      "step3": "Crea las cuentas y los buzones compartidos recomendados.",
+      "step3": "Crea las cuentas y los grupos que necesites.",
       "add": "Añadir dominio",
       "adding": "Añadiendo…",
-      "created": "{domain} se añadió. Publica abajo los registros DNS donde esté gestionado el dominio y después crea los <link>buzones recomendados</link>.",
+      "created": "{domain} se añadió. Publica abajo los registros DNS donde esté gestionado el dominio.",
       "errors": {
         "in_use": "Ese dominio ya está en el servidor de correo.",
         "invalid": "Escribe un dominio válido, como ejemplo.com.",
         "no_permission": "El servidor de correo no permite crear dominios con la clave actual del espacio de trabajo. Hay que darle el permiso de crear dominios (sysDomainCreate)."
-      }
-    },
-    "recommended": {
-      "title": "Buzones recomendados",
-      "intro": "Direcciones que casi todas las organizaciones usan. Se crean como buzones compartidos; luego añades a quién los lee.",
-      "createAll": "Crear todos",
-      "names": {
-        "info": "Información",
-        "soporte": "Soporte",
-        "ventas": "Ventas",
-        "facturacion": "Facturación",
-        "postmaster": "Postmaster",
-        "abuse": "Abuso"
-      },
-      "why": {
-        "info": "Contacto general de la web.",
-        "soporte": "Ayuda a clientes.",
-        "ventas": "Presupuestos y nuevos clientes.",
-        "facturacion": "Facturas y pagos.",
-        "postmaster": "Lo esperan otros servidores de correo; aquí llegan los informes DMARC y TLS del dominio.",
-        "abuse": "Lo esperan otros servidores para avisar de spam o abusos."
       }
     }
   }

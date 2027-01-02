@@ -93,8 +93,7 @@
       "aliases": "Aliases",
       "aliasPlaceholder": "name or name@{domain}",
       "delete": "Delete group",
-      "deleteBody": "The group {email} and all mail in its shared mailbox will be deleted. Members keep their accounts. This can't be undone.",
-      "recommendedHint": "Hover each address to see what it's for."
+      "deleteBody": "The group {email} and all mail in its shared mailbox will be deleted. Members keep their accounts. This can't be undone."
     },
     "lists": {
       "title": "Mailing lists",
@@ -163,7 +162,7 @@
       "keyOn": "Organization key",
       "keyServer": "Using the server's key",
       "keyNone": "No key",
-      "keyOnHint": "People who saved their own key in Integrations keep using theirs.",
+      "keyOnHint": "With the key on, everyone in the domain has the built-in assistant turned on when they open Zentico, with nothing to set up. Anyone who prefers a bridge (Claude, Codex…) or their own key can switch in Integrations.",
       "keyServerHint": "The key configured on the Zentico server is used now. Save your organization's key to use your own.",
       "keyNoneHint": "Without a key, only people who add their own in Integrations can use the built-in assistant.",
       "keyLabel": "MiniMax API key",
@@ -200,35 +199,14 @@
       "label": "Domain",
       "step1": "It's created on the mail server with its DKIM keys.",
       "step2": "Then you'll see the DNS records to publish wherever the domain is managed (MX, SPF, DKIM, DMARC…). No mail arrives until the MX is published.",
-      "step3": "Create the accounts and the recommended shared mailboxes.",
+      "step3": "Create the accounts and groups you need.",
       "add": "Add domain",
       "adding": "Adding…",
-      "created": "{domain} was added. Publish the DNS records below wherever the domain is managed, then create the <link>recommended mailboxes</link>.",
+      "created": "{domain} was added. Publish the DNS records below wherever the domain is managed.",
       "errors": {
         "in_use": "That domain is already on the mail server.",
         "invalid": "Enter a valid domain, like example.com.",
         "no_permission": "The mail server doesn't allow creating domains with the workspace's current key. It needs the create-domain permission (sysDomainCreate)."
-      }
-    },
-    "recommended": {
-      "title": "Recommended mailboxes",
-      "intro": "Addresses almost every organization uses. They're created as shared mailboxes; then add who reads them.",
-      "createAll": "Create all",
-      "names": {
-        "info": "Information",
-        "soporte": "Support",
-        "ventas": "Sales",
-        "facturacion": "Billing",
-        "postmaster": "Postmaster",
-        "abuse": "Abuse"
-      },
-      "why": {
-        "info": "General contact from the website.",
-        "soporte": "Customer help.",
-        "ventas": "Quotes and new customers.",
-        "facturacion": "Invoices and payments.",
-        "postmaster": "Other mail servers expect it; the domain's DMARC and TLS reports arrive here.",
-        "abuse": "Other servers expect it to report spam or abuse."
       }
     }
   }

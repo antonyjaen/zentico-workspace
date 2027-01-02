@@ -3,6 +3,7 @@ import Link from "next/link";
 import { listAccountsWithDelegated } from "@/lib/jmap";
 import { Suspense } from "react";
 import { adminIdentity, manageableDomains } from "@/lib/admin/tenant";
+import { ensureDefaultAssistant } from "@/lib/mcp/auto-assistant";
 import type { Session } from "@/lib/session";
 import { AccountMenu } from "./AccountMenu";
 import { AppLauncher } from "./AppLauncher";
@@ -22,6 +23,8 @@ export async function TopBar({ session, query }: { session: Session; query?: str
   if (!accounts.some((a) => a.active)) {
     accounts.unshift({ slot: -1, email: session.email, name: session.name, active: true, expired: false });
   }
+  // The organization's assistant, on for everyone (once per person; cheap after the first check).
+  await ensureDefaultAssistant(session);
   const adminId = await adminIdentity();
   const adminDomains = adminId ? await manageableDomains(adminId.admin) : [];
 

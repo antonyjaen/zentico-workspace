@@ -2,7 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AdminError, adminConfigured, freeLocalParts, getDomain, listAccounts, listGroups, listMailingLists, otpOn } from "@/lib/admin/stalwart";
+import { AdminError, adminConfigured, getDomain, listAccounts, listGroups, listMailingLists, otpOn } from "@/lib/admin/stalwart";
 import { requireSession } from "@/lib/auth";
 import { AccountsPanel, type AccountView } from "./AccountsPanel";
 import { DomainPanel } from "./DomainPanel";
@@ -10,7 +10,6 @@ import { GroupsPanel } from "./GroupsPanel";
 import { ListsPanel, type ListView } from "./ListsPanel";
 import { AiPanel } from "./AiPanel";
 import { AddDomainPanel } from "./AddDomainPanel";
-import { RECOMMENDED_MAILBOXES } from "@/lib/admin/recommended";
 import { adminIdentity, manageableDomains, resolveAdminDomain } from "@/lib/admin/tenant";
 import { aiUsage, orgAiOf } from "@/lib/admin/store";
 import { workspaceKeyAvailable } from "@/lib/mcp/hosted";
@@ -94,14 +93,7 @@ export default async function AdminPage({
           )}
           {sp.created === "1" && !adding && (
             <div role="status" className="mb-6 rounded-xl border border-signal/40 bg-signal/5 px-4 py-3 text-[13.5px] leading-relaxed text-ink">
-              {t.rich("addDomain.created", {
-                domain,
-                link: (chunks) => (
-                  <Link href={`/settings/admin?d=${domain}&tab=groups`} className="underline hover:text-ink">
-                    {chunks}
-                  </Link>
-                ),
-              })}
+              {t("addDomain.created", { domain })}
             </div>
           )}
           {body}
@@ -178,10 +170,6 @@ async function panel(tab: Exclude<Tab, "ai">, domain: string, me: string): Promi
     }
     case "groups": {
       const [groups, accounts] = await Promise.all([listGroups(domain), listAccounts(domain)]);
-      const recommended = await freeLocalParts(
-        domain,
-        RECOMMENDED_MAILBOXES.map((m) => m.local),
-      ).catch(() => []);
       return (
         <GroupsPanel
           domain={domain}
@@ -190,7 +178,6 @@ async function panel(tab: Exclude<Tab, "ai">, domain: string, me: string): Promi
             email: a.email.toLowerCase(),
             name: a.name,
           }))}
-          recommended={recommended}
         />
       );
     }

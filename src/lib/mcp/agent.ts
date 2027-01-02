@@ -125,6 +125,12 @@ const MIGRATIONS = [
     hint TEXT NOT NULL,
     updated INTEGER NOT NULL
   );`,
+  // People who turned off the built-in assistant their organization gives everyone (revoked its
+  // token or connected their own bridge): it isn't turned back on for them automatically.
+  `CREATE TABLE assistant_optout (
+    user_email TEXT PRIMARY KEY,
+    at INTEGER NOT NULL
+  );`,
 ];
 
 function open(): Database {
@@ -742,6 +748,20 @@ export function setHostedAgent(email: string, tokenId: string): void {
        ON CONFLICT(user_email) DO UPDATE SET token_id = excluded.token_id, created = excluded.created`,
     )
     .run(norm(email), tokenId, Date.now());
+}
+
+export function hostedAgentOf(email: string): string | null {
+  const r = db().prepare("SELECT token_id FROM hosted_agents WHERE user_email = ?").get(norm(email));
+  return r ? s(r.token_id) : null;
+}
+
+export function assistantOptedOut(email: string): boolean {
+  return db().prepare("SELECT 1 FROM assistant_optout WHERE user_email = ?").get(norm(email)) !== undefined;
+}
+
+export function setAssistantOptOut(email: string, out: boolean): void {
+  if (out) db().prepare("INSERT OR REPLACE INTO assistant_optout (user_email, at) VALUES (?, ?)").run(norm(email), Date.now());
+  else db().prepare("DELETE FROM assistant_optout WHERE user_email = ?").run(norm(email));
 }
 
 export function removeHostedAgent(email: string): void {
