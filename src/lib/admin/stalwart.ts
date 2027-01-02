@@ -104,6 +104,22 @@ async function domains(): Promise<{ byName: Map<string, string>; byId: Map<strin
   return out;
 }
 
+const DOMAIN_NAME = /^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+/**
+ * Adds an email domain to the mail server (the key needs sysDomainCreate). DKIM keys are made by
+ * the server; the DNS records to publish come with getDomain once it exists.
+ */
+export async function createDomain(nameIn: string): Promise<string> {
+  const name = nameIn.trim().toLowerCase().replace(/\.$/, "");
+  if (!DOMAIN_NAME.test(name)) throw new AdminError("That isn't a valid domain name (like example.com).", "invalid");
+  if ((await domains()).byName.has(name)) throw new AdminError(`${name} is already on this mail server.`, "in_use");
+  const r = await admin("x:Domain/set", { create: { n: { name, enable: true } } });
+  createdId(r);
+  g.__zwAdminDomains = undefined;
+  return name;
+}
+
 /** Every domain on the mail server, by name. */
 export async function listDomainNames(): Promise<string[]> {
   return [...(await domains()).byName.keys()].sort();
@@ -255,6 +271,12 @@ async function takenAddresses(domain: string): Promise<Set<string>> {
     for (const x of l.aliases) taken.add(x);
   }
   return taken;
+}
+
+/** Which of these addresses before the @ are still free in the domain. */
+export async function freeLocalParts(domain: string, locals: readonly string[]): Promise<string[]> {
+  const taken = await takenAddresses(domain);
+  return locals.filter((l) => !taken.has(`${l}@${domain.toLowerCase()}`));
 }
 
 async function assertFree(domain: string, local: string) {

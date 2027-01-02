@@ -193,7 +193,8 @@
         "domain_catchall": "Cambiar correo a direcciones inexistentes",
         "ai_key_set": "Cambiar la clave de MiniMax de la organización",
         "ai_key_removed": "Quitar la clave de MiniMax de la organización",
-        "ai_prices_set": "Cambiar precios del asistente"
+        "ai_prices_set": "Cambiar precios del asistente",
+        "domain_create": "Añadir dominio"
       },
       "notApproved": "no aprobado"
     },

@@ -39,7 +39,8 @@
     "tenant": {
       "label": "Workspace: {domain}. Switch domain",
       "yours": "Your accounts",
-      "adminOnly": "Administer another domain"
+      "adminOnly": "Administer another domain",
+      "add": "Add domain"
     }
   },
   "account": {

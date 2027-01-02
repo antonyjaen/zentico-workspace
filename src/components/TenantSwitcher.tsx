@@ -4,7 +4,7 @@
 // domain where you have a signed-in account makes that account active (the whole workspace moves
 // to that tenant); admins also see the server's other domains, which open in Administration. On
 // the Administration pages it switches the domain administered and keeps the current tab.
-import { Check, ChevronsUpDown, Shield } from "lucide-react";
+import { Check, ChevronsUpDown, Plus, Shield } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -48,7 +48,8 @@ export function TenantSwitcher({ accounts, adminDomains }: { accounts: AccountSu
   }
   const signedIn = [...byDomain.keys()];
   const adminOnly = adminDomains.filter((d) => !byDomain.has(d));
-  if (signedIn.length + adminOnly.length < 2) return null;
+  // Admins always get it (to add a domain); others only when signed in on several domains.
+  if (!adminDomains.length && signedIn.length < 2) return null;
 
   const tab = params.get("tab");
   const adminHref = (d: string) => `/settings/admin?d=${encodeURIComponent(d)}${tab ? `&tab=${encodeURIComponent(tab)}` : ""}`;
@@ -118,6 +119,12 @@ export function TenantSwitcher({ accounts, adminDomains }: { accounts: AccountSu
                 </Link>
               ))}
             </>
+          )}
+          {adminDomains.length > 0 && (
+            <Link role="menuitem" href="/settings/admin?add=1" onClick={() => setOpen(false)} className={`${itemClass} mt-1 border-t border-line pt-2.5`}>
+              <Plus size={15} aria-hidden className="shrink-0 text-ink-mute" />
+              <span className="flex-1">{t("add")}</span>
+            </Link>
           )}
         </div>
       )}

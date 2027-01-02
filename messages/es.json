@@ -39,7 +39,8 @@
     "tenant": {
       "label": "Espacio: {domain}. Cambiar de dominio",
       "yours": "Tus cuentas",
-      "adminOnly": "Administrar otro dominio"
+      "adminOnly": "Administrar otro dominio",
+      "add": "Añadir dominio"
     }
   },
   "account": {

@@ -10,7 +10,18 @@ import { AddressList, ConfirmDelete, dangerBtn, ErrorText, formatBytes, inputCla
 
 export type GroupView = { id: string; email: string; name: string; usedBytes: number; aliases: string[]; members: string[] };
 
-export function GroupsPanel({ domain, groups, people }: { domain: string; groups: GroupView[]; people: { email: string; name: string }[] }) {
+export function GroupsPanel({
+  domain,
+  groups,
+  people,
+  recommended,
+}: {
+  domain: string;
+  groups: GroupView[];
+  people: { email: string; name: string }[];
+  /** Recommended shared mailboxes still free in the domain (address before the @). */
+  recommended: string[];
+}) {
   const t = useTranslations("admin.groups");
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -32,6 +43,7 @@ export function GroupsPanel({ domain, groups, people }: { domain: string; groups
         )}
       </div>
       {creating && <NewGroup domain={domain} onDone={() => setCreating(false)} />}
+      {recommended.length > 0 && <Recommended domain={domain} locals={recommended} />}
       {groups.length === 0 ? (
         <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-[13.5px] text-ink-mute">{t("none")}</p>
       ) : (
@@ -42,6 +54,55 @@ export function GroupsPanel({ domain, groups, people }: { domain: string; groups
         </ul>
       )}
     </section>
+  );
+}
+
+/** Shared mailboxes most domains want, created in one click each (or all at once). */
+function Recommended({ domain, locals }: { domain: string; locals: string[] }) {
+  const t = useTranslations("admin.groups");
+  const tr = useTranslations("admin.recommended");
+  const { pending, error, run } = useAdminAction();
+  const createAll = async () => {
+    for (const l of locals) {
+      const r = await createGroupAction(domain, l, tr(`names.${l}`));
+      if (!r.ok) return r;
+    }
+    return { ok: true as const };
+  };
+  return (
+    <div className="rounded-xl border border-line bg-sheet-muted px-4 py-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="max-w-xl">
+          <h3 className="text-[13.5px] font-medium text-ink">{tr("title")}</h3>
+          <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-mute">{tr("intro")}</p>
+        </div>
+        {locals.length > 1 && (
+          <button type="button" className={secondaryBtn} disabled={pending} onClick={() => run(createAll)}>
+            {tr("createAll")}
+          </button>
+        )}
+      </div>
+      <ul className="mt-2 flex flex-wrap gap-2">
+        {locals.map((l) => (
+          <li key={l}>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => run(() => createGroupAction(domain, l, tr(`names.${l}`)))}
+              title={tr(`why.${l}`)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-sheet px-2.5 text-[13px] text-ink transition-colors hover:bg-hover disabled:opacity-60"
+            >
+              <Plus size={14} aria-hidden className="text-ink-mute" />
+              {l}@{domain}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-[12px] text-ink-mute">{t("recommendedHint")}</p>
+      <div className="mt-1">
+        <ErrorText code={error} />
+      </div>
+    </div>
   );
 }
 

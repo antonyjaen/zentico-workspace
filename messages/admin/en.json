@@ -93,7 +93,8 @@
       "aliases": "Aliases",
       "aliasPlaceholder": "name or name@{domain}",
       "delete": "Delete group",
-      "deleteBody": "The group {email} and all mail in its shared mailbox will be deleted. Members keep their accounts. This can't be undone."
+      "deleteBody": "The group {email} and all mail in its shared mailbox will be deleted. Members keep their accounts. This can't be undone.",
+      "recommendedHint": "Hover each address to see what it's for."
     },
     "lists": {
       "title": "Mailing lists",
@@ -192,6 +193,38 @@
       "priceIn": "Input (USD / 1M)",
       "priceOut": "Output (USD / 1M)",
       "pricesSave": "Save prices"
+    },
+    "addDomain": {
+      "title": "Add domain",
+      "intro": "Add a new domain to the mail server. It becomes a separate space with its own accounts, groups and settings.",
+      "label": "Domain",
+      "step1": "It's created on the mail server with its DKIM keys.",
+      "step2": "Then you'll see the DNS records to publish wherever the domain is managed (MX, SPF, DKIM, DMARC…). No mail arrives until the MX is published.",
+      "step3": "Create the accounts and the recommended shared mailboxes.",
+      "add": "Add domain",
+      "adding": "Adding…",
+      "created": "{domain} was added. Publish the DNS records below wherever the domain is managed, then create the <link>recommended mailboxes</link>."
+    },
+    "recommended": {
+      "title": "Recommended mailboxes",
+      "intro": "Addresses almost every organization uses. They're created as shared mailboxes; then add who reads them.",
+      "createAll": "Create all",
+      "names": {
+        "info": "Information",
+        "soporte": "Support",
+        "ventas": "Sales",
+        "facturacion": "Billing",
+        "postmaster": "Postmaster",
+        "abuse": "Abuse"
+      },
+      "why": {
+        "info": "General contact from the website.",
+        "soporte": "Customer help.",
+        "ventas": "Quotes and new customers.",
+        "facturacion": "Invoices and payments.",
+        "postmaster": "Other mail servers expect it; the domain's DMARC and TLS reports arrive here.",
+        "abuse": "Other servers expect it to report spam or abuse."
+      }
     }
   }
 }

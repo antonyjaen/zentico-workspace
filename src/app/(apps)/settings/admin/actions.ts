@@ -10,6 +10,7 @@ import {
   AdminError,
   type AdminErrorCode,
   createAccount,
+  createDomain,
   createGroup,
   createMailingList,
   destroyAccount,
@@ -34,7 +35,7 @@ import { audit, setOrgAiKey, setOrgAiPrices } from "@/lib/admin/store";
 import { getSession } from "@/lib/auth";
 import { checkMiniMaxKey, startHostedAgents } from "@/lib/mcp/hosted";
 import { isAdmin } from "@/lib/security/store";
-import { adminIdentity, resolveAdminDomain } from "@/lib/admin/tenant";
+import { adminIdentity, domainOfEmail, resolveAdminDomain } from "@/lib/admin/tenant";
 
 export type AdminResult<T = object> = ({ ok: true } & T) | { ok: false; error: AdminErrorCode | "forbidden" | "rejected" | "unreachable" };
 
@@ -336,4 +337,23 @@ export async function setOrgAiPricesAction(domain: unknown, input: { priceIn?: u
     setOrgAiPrices(c.domain, priceIn, priceOut, c.email);
     return {};
   }, `in ${priceIn} / out ${priceOut} USD per 1M tokens`, domain);
+}
+
+/* ------------------------------------------------------------ adding domains */
+
+/** Adds a new email domain to the mail server (a new tenant); audited under the new domain. */
+export async function addDomainAction(name: unknown): Promise<AdminResult<{ domain: string }>> {
+  const id = await adminIdentity();
+  if (!id) return { ok: false, error: "forbidden" };
+  const want = str(name, 253).trim().toLowerCase();
+  try {
+    const domain = await createDomain(want);
+    audit({ actor: id.admin, domain, action: "domain_create", target: domain, ok: true });
+    revalidatePath(PATH);
+    return { ok: true, domain };
+  } catch (e) {
+    if (!(e instanceof AdminError)) console.error("[admin] domain_create failed:", e instanceof Error ? e.message : e);
+    audit({ actor: id.admin, domain: domainOfEmail(id.admin), action: "domain_create", target: want || "?", detail: e instanceof AdminError ? e.message : "Unexpected error", ok: false });
+    return { ok: false, error: e instanceof AdminError ? e.code : "failed" };
+  }
 }

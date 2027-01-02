@@ -193,7 +193,8 @@
         "domain_catchall": "Change mail to unknown addresses",
         "ai_key_set": "Change the organization's MiniMax key",
         "ai_key_removed": "Remove the organization's MiniMax key",
-        "ai_prices_set": "Change assistant prices"
+        "ai_prices_set": "Change assistant prices",
+        "domain_create": "Add domain"
       },
       "notApproved": "not approved"
     },

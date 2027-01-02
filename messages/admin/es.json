@@ -93,7 +93,8 @@
       "aliases": "Alias",
       "aliasPlaceholder": "nombre o nombre@{domain}",
       "delete": "Eliminar grupo",
-      "deleteBody": "Se eliminará el grupo {email} y todo el correo de su buzón compartido. Los miembros conservan sus cuentas. No se puede deshacer."
+      "deleteBody": "Se eliminará el grupo {email} y todo el correo de su buzón compartido. Los miembros conservan sus cuentas. No se puede deshacer.",
+      "recommendedHint": "Pasa el ratón por cada dirección para ver para qué sirve."
     },
     "lists": {
       "title": "Listas de correo",
@@ -192,6 +193,38 @@
       "priceIn": "Entrada (USD / 1M)",
       "priceOut": "Salida (USD / 1M)",
       "pricesSave": "Guardar precios"
+    },
+    "addDomain": {
+      "title": "Añadir dominio",
+      "intro": "Añade un dominio nuevo al servidor de correo. Será un espacio aparte, con sus propias cuentas, grupos y ajustes.",
+      "label": "Dominio",
+      "step1": "Se crea en el servidor de correo con sus claves DKIM.",
+      "step2": "Después verás los registros DNS que hay que publicar donde esté gestionado el dominio (MX, SPF, DKIM, DMARC…). Hasta publicar el MX no llega correo.",
+      "step3": "Crea las cuentas y los buzones compartidos recomendados.",
+      "add": "Añadir dominio",
+      "adding": "Añadiendo…",
+      "created": "{domain} se añadió. Publica abajo los registros DNS donde esté gestionado el dominio y después crea los <link>buzones recomendados</link>."
+    },
+    "recommended": {
+      "title": "Buzones recomendados",
+      "intro": "Direcciones que casi todas las organizaciones usan. Se crean como buzones compartidos; luego añades a quién los lee.",
+      "createAll": "Crear todos",
+      "names": {
+        "info": "Información",
+        "soporte": "Soporte",
+        "ventas": "Ventas",
+        "facturacion": "Facturación",
+        "postmaster": "Postmaster",
+        "abuse": "Abuso"
+      },
+      "why": {
+        "info": "Contacto general de la web.",
+        "soporte": "Ayuda a clientes.",
+        "ventas": "Presupuestos y nuevos clientes.",
+        "facturacion": "Facturas y pagos.",
+        "postmaster": "Lo esperan otros servidores de correo; aquí llegan los informes DMARC y TLS del dominio.",
+        "abuse": "Lo esperan otros servidores para avisar de spam o abusos."
+      }
     }
   }
 }
