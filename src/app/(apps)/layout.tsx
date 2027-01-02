@@ -3,6 +3,7 @@ import { AppRail } from "@/components/AppRail";
 import { CallsProvider } from "@/components/calls/CallsProvider";
 import { MeetingProvider } from "./meet/MeetingProvider";
 import { NotificationsProvider } from "@/components/notifications/NotificationsProvider";
+import { PopoverFit } from "@/components/PopoverFit";
 import { VersionWatcher } from "@/components/VersionWatcher";
 import { TopBar } from "@/components/TopBar";
 import { UiShellProvider } from "@/components/UiShell";
@@ -56,6 +57,7 @@ export default async function AppsLayout({ children }: { children: React.ReactNo
             <div className="flex h-dvh overflow-hidden">
               <AppRail />
               <VersionWatcher />
+              <PopoverFit />
               <div className="flex min-w-0 flex-1 flex-col">
                 <TopBar session={session} />
                 {nudge.show && <SecurityNudge deadline={nudge.deadline} />}
