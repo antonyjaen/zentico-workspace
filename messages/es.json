@@ -5,7 +5,7 @@
   },
   "apps": {
     "mail": "Correo",
-    "dashboard": "Dashboard",
+    "dashboard": "Métricas",
     "widgets": "Widgets",
     "calendar": "Calendario",
     "contacts": "Contactos",

@@ -3,15 +3,23 @@
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { UiShell, UiShellApp } from "@/lib/ui/schema";
 import { APPS, RAIL_APPS } from "./apps";
+import { saveRail } from "./rail";
 import { ChatUnreadBadge } from "./ChatUnreadBadge";
 import { LogoMark } from "./Logo";
 import { uiIcon } from "./uiIcons";
 import { useUiShell } from "./UiShell";
 
-const ITEM = "group flex w-full flex-col items-center gap-1 py-1.5 text-[11px] font-medium text-ink-mute transition-colors hover:text-ink aria-[current=page]:text-ink";
+const ITEM =
+  "group relative flex w-full flex-col items-center gap-1 py-1.5 text-[11px] font-medium text-ink-mute transition-colors hover:text-ink aria-[current=page]:text-ink data-[drop=before]:before:absolute data-[drop=before]:before:inset-x-3 data-[drop=before]:before:-top-px data-[drop=before]:before:h-0.5 data-[drop=before]:before:rounded-full data-[drop=before]:before:bg-primary data-[drop=after]:after:absolute data-[drop=after]:after:inset-x-3 data-[drop=after]:after:-bottom-px data-[drop=after]:after:h-0.5 data-[drop=after]:after:rounded-full data-[drop=after]:after:bg-primary";
+
+/** Rail width (px), per browser: drag its right edge. Narrow = icons only. */
+const WIDTH_KEY = "zw_rail_width";
+const WIDTH = { min: 56, max: 104, def: 72, labels: 66 };
+const clampWidth = (w: number) => Math.round(Math.min(WIDTH.max, Math.max(WIDTH.min, w)));
+const DRAG_MIME = "application/x-zentico-rail";
 const ICON_BOX = "relative grid h-8 w-12 place-items-center rounded-lg transition-colors duration-150 group-hover:bg-hover group-aria-[current=page]:bg-primary-soft";
 
 /** Rail apps (Zentico UI pages turned into apps): reorder / hide write ui.json through /api/ui. */
@@ -72,11 +80,60 @@ function AppMenu({ app, apps, x, y, onClose }: { app: UiShellApp; apps: UiShellA
 
 export function AppRail() {
   const t = useTranslations("apps");
+  const tr = useTranslations("dashboard.rail");
   const pathname = usePathname();
-  const { shell } = useUiShell();
+  const { shell, refresh } = useUiShell();
   const [menu, setMenu] = useState<{ app: UiShellApp; x: number; y: number } | null>(null);
+  const [width, setWidth] = useState(WIDTH.def);
+  const [drag, setDrag] = useState<{ from: number; over: number | null; after: boolean } | null>(null);
+  // Shown right away while the new order saves, then replaced by the saved ui.json.
+  const [pendingOrder, setPendingOrder] = useState<string[] | null>(null);
+  const nav = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    try {
+      const saved = Number(localStorage.getItem(WIDTH_KEY));
+      if (saved) setWidth(clampWidth(saved));
+    } catch {
+      // Storage blocked: default width.
+    }
+  }, []);
+  const saveWidth = (w: number) => {
+    try {
+      localStorage.setItem(WIDTH_KEY, String(w));
+    } catch {
+      // Not persisted; the width still applies.
+    }
+  };
+  const onResizeDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    const left = nav.current?.getBoundingClientRect().left ?? 0;
+    let last = width;
+    const move = (ev: PointerEvent) => {
+      last = clampWidth(ev.clientX - left);
+      setWidth(last);
+    };
+    const up = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
+      document.body.style.removeProperty("cursor");
+      document.body.style.removeProperty("user-select");
+      saveWidth(last);
+    };
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
+  };
   // ui.json shell.rail: order (built-ins and "app:<path>" custom apps), hidden, labels.
-  const { order, hidden, labels } = shell.prefs.rail;
+  const { hidden, labels: labelsPref } = shell.prefs.rail;
+  const order = pendingOrder ?? shell.prefs.rail.order;
+  const labels = labelsPref && width >= WIDTH.labels;
   const visible = shell.apps.filter((a) => !a.hidden && !hidden.includes(`app:${a.id}`));
   const placed = new Set(order.filter((r) => r.startsWith("app:")).map((r) => r.slice(4)));
   const apps = visible.filter((a) => !placed.has(a.id));
@@ -90,10 +147,48 @@ export function AppRail() {
     if (b) head.push({ kind: "builtin", app: b });
     else if (a) head.push({ kind: "app", app: a });
   }
-  for (const b of RAIL_APPS) if (!order.includes(b.id) && !hidden.includes(b.id)) head.push({ kind: "builtin", app: b });
-  const label = (text: string) => (labels ? <span className="max-w-[64px] truncate">{text}</span> : <span className="sr-only">{text}</span>);
+  // Default-pinned apps not placed yet; the others join the rail only once pinned (added to order).
+  for (const b of RAIL_APPS) if (b.pinned && !order.includes(b.id) && !hidden.includes(b.id)) head.push({ kind: "builtin", app: b });
+  const label = (text: string) =>
+    labels ? <span className="max-w-full truncate px-1">{text}</span> : <span className="sr-only">{text}</span>;
+  const refOf = (e: (typeof head)[number]) => (e.kind === "app" ? `app:${e.app.id}` : e.app.id);
 
-  const customLink = (a: UiShellApp) => {
+  /** Drag and drop to reorder the rail's main entries (built-in and custom apps). */
+  const dragProps = (i: number) => ({
+    draggable: true,
+    "data-drop": drag && drag.over === i && drag.from !== i ? (drag.after ? "after" : "before") : undefined,
+    onDragStart: (e: React.DragEvent) => {
+      e.dataTransfer.setData(DRAG_MIME, String(i));
+      e.dataTransfer.effectAllowed = "move";
+      setDrag({ from: i, over: null, after: false });
+    },
+    onDragOver: (e: React.DragEvent) => {
+      if (!drag || !e.dataTransfer.types.includes(DRAG_MIME)) return;
+      e.preventDefault();
+      const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      const after = e.clientY > r.top + r.height / 2;
+      if (drag.over !== i || drag.after !== after) setDrag({ ...drag, over: i, after });
+    },
+    onDragEnd: () => setDrag(null),
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault();
+      if (!drag) return;
+      const refs = head.map(refOf);
+      const [moved] = refs.splice(drag.from, 1);
+      let to = i + (drag.after ? 1 : 0);
+      if (drag.from < to) to -= 1;
+      refs.splice(to, 0, moved);
+      setDrag(null);
+      if (refs.join() === head.map(refOf).join()) return;
+      setPendingOrder(refs);
+      void saveRail(shell, { order: refs }).then(() => {
+        refresh();
+        setPendingOrder(null);
+      });
+    },
+  });
+
+  const customLink = (a: UiShellApp, i?: number) => {
     const Icon = uiIcon(a.icon);
     const href = `/x/${a.id}`;
     const active = pathname === href || pathname.startsWith(`${href}/`);
@@ -105,6 +200,7 @@ export function AppRail() {
         aria-current={active ? "page" : undefined}
         className={ITEM}
         title={a.name}
+        {...(i != null ? dragProps(i) : {})}
         onContextMenu={(e) => {
           e.preventDefault();
           setMenu({ app: a, x: e.clientX, y: e.clientY });
@@ -119,24 +215,26 @@ export function AppRail() {
   };
 
   return (
-    <nav aria-label={t("launcher")} className="hidden w-[72px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto py-3 md:flex">
+    <nav ref={nav} aria-label={t("launcher")} style={{ width }} className="relative hidden shrink-0 flex-col items-center gap-0.5 overflow-y-auto py-3 md:flex">
       <Link href="/" className="mb-4 rounded-lg p-1" aria-label="Zentico Workspace">
         <LogoMark size={30} />
       </Link>
-      {head.map((entry) => {
-        if (entry.kind === "app") return customLink(entry.app);
+      {head.map((entry, i) => {
+        if (entry.kind === "app") return customLink(entry.app, i);
         const { id, href, icon: Icon, color, match = [] } = entry.app;
         // Pinned dashboard pages get their own entry: the Dashboard entry isn't "current" on them.
         const onPinned = pinned.some((p) => pathname === `/widgets/${p.id}`);
         const active = [href, ...match].some((p) => pathname === p || pathname.startsWith(`${p}/`)) && !(id === "widgets" && onPinned);
         return (
-          <Link key={id} href={href} aria-current={active ? "page" : undefined} className={ITEM} title={t(id)}>
-            <span className={ICON_BOX}>
-              {id === "chat" && <ChatUnreadBadge />}
-              <Icon size={19} strokeWidth={active ? 2.2 : 1.8} style={active ? { color } : undefined} aria-hidden />
-            </span>
-            {label(t(id))}
-          </Link>
+          <Fragment key={id}>
+            <Link href={href} aria-current={active ? "page" : undefined} className={ITEM} title={`${t(id)} · ${tr("dragHint")}`} {...dragProps(i)}>
+              <span className={ICON_BOX}>
+                {id === "chat" && <ChatUnreadBadge />}
+                <Icon size={19} strokeWidth={active ? 2.2 : 1.8} style={active ? { color } : undefined} aria-hidden />
+              </span>
+              {label(t(id))}
+            </Link>
+          </Fragment>
         );
       })}
       {(pinned.length > 0 || apps.length > 0) && <span aria-hidden className="my-1.5 h-px w-8 bg-line" />}
@@ -153,8 +251,33 @@ export function AppRail() {
           </Link>
         );
       })}
-      {apps.map(customLink)}
+      {apps.map((a) => customLink(a))}
       {menu && <AppMenu app={menu.app} apps={apps} x={menu.x} y={menu.y} onClose={() => setMenu(null)} />}
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={tr("resize")}
+        title={tr("resize")}
+        tabIndex={0}
+        aria-valuemin={WIDTH.min}
+        aria-valuemax={WIDTH.max}
+        aria-valuenow={width}
+        onPointerDown={onResizeDown}
+        onDoubleClick={() => {
+          setWidth(WIDTH.def);
+          saveWidth(WIDTH.def);
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          e.preventDefault();
+          const next = clampWidth(width + (e.key === "ArrowRight" ? 8 : -8));
+          setWidth(next);
+          saveWidth(next);
+        }}
+        className="group absolute inset-y-0 right-0 z-10 flex w-2 cursor-col-resize justify-center outline-none"
+      >
+        <span className="h-full w-px bg-transparent transition-colors group-hover:bg-line-strong group-focus-visible:bg-primary" />
+      </div>
     </nav>
   );
 }

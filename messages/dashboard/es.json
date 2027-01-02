@@ -203,7 +203,11 @@
     "rail": {
       "moveUp": "Subir",
       "moveDown": "Bajar",
-      "hide": "Ocultar de la barra"
+      "hide": "Ocultar de la barra",
+      "dragHint": "arrastra para reordenar",
+      "resize": "Cambiar el ancho de la barra (doble clic: restablecer)",
+      "pin": "Fijar en la barra",
+      "unpin": "Quitar de la barra"
     },
     "mods": {
       "wants": "«{name}» necesita tu permiso para:",

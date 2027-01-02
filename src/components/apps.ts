@@ -1,4 +1,4 @@
-import { Blocks, CalendarDays, HardDrive, LayoutDashboard, Mail, MessageSquare, Sparkles, Users, Video, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChartColumn, FolderClosed, LayoutGrid, Mail, MessageSquare, Sparkles, Users, Video, type LucideIcon } from "lucide-react";
 
 export type AppId = "assistant" | "mail" | "dashboard" | "widgets" | "chat" | "calendar" | "contacts" | "drive" | "meet";
 
@@ -7,20 +7,24 @@ export type AppId = "assistant" | "mail" | "dashboard" | "widgets" | "chat" | "c
  * now lives inside Chat → People; /contacts stays for advanced address-book management). Docs is
  * not an app of its own: documents live in Drive (Documents section), editors under /docs/*.
  */
-export const APPS: { id: AppId; href: string; icon: LucideIcon; color: string; ready: boolean; rail?: boolean; match?: string[] }[] = [
+/**
+ * `pinned`: in the rail by default (the rest open from the apps menu, top right). People pin or
+ * unpin apps from that menu and drag to reorder the rail (ui.json shell.rail order / hidden).
+ */
+export const APPS: { id: AppId; href: string; icon: LucideIcon; color: string; ready: boolean; pinned: boolean; rail?: boolean; match?: string[] }[] = [
   // A chat with the user's agent over the whole workspace, answering with generative UI.
-  { id: "assistant", href: "/assistant", icon: Sparkles, color: "var(--color-accent)", ready: true },
-  { id: "mail", href: "/mail", icon: Mail, color: "var(--color-app-mail)", ready: true },
-  // Metrics of the person's work, and for a domain's admins, of their whole team.
-  { id: "dashboard", href: "/dashboard", icon: LayoutDashboard, color: "var(--color-accent)", ready: true },
+  { id: "assistant", href: "/assistant", icon: Sparkles, color: "var(--color-accent)", ready: true, pinned: true },
+  { id: "mail", href: "/mail", icon: Mail, color: "var(--color-app-mail)", ready: true, pinned: true },
+  { id: "chat", href: "/chat", icon: MessageSquare, color: "var(--color-app-chat)", ready: true, pinned: true },
   // Widgets + a chat with the user's own Claude, who can customize it (the UI pages, /widgets/*).
-  { id: "widgets", href: "/widgets", icon: Blocks, color: "var(--color-accent)", ready: true },
-  { id: "chat", href: "/chat", icon: MessageSquare, color: "var(--color-app-chat)", ready: true },
-  { id: "calendar", href: "/calendar", icon: CalendarDays, color: "var(--color-app-calendar)", ready: true },
-  { id: "contacts", href: "/contacts", icon: Users, color: "var(--color-app-contacts)", ready: true, rail: false },
+  { id: "widgets", href: "/widgets", icon: LayoutGrid, color: "var(--color-accent)", ready: true, pinned: true },
+  { id: "calendar", href: "/calendar", icon: CalendarDays, color: "var(--color-app-calendar)", ready: true, pinned: false },
   // The document editors (/docs/*) are part of Drive.
-  { id: "drive", href: "/drive", icon: HardDrive, color: "var(--color-app-drive)", ready: true, match: ["/docs"] },
-  { id: "meet", href: "/meet", icon: Video, color: "var(--color-app-meet)", ready: true },
+  { id: "drive", href: "/drive", icon: FolderClosed, color: "var(--color-app-drive)", ready: true, pinned: false, match: ["/docs"] },
+  { id: "meet", href: "/meet", icon: Video, color: "var(--color-app-meet)", ready: true, pinned: false },
+  // Metrics of the person's work, and for a domain's admins, of their whole team.
+  { id: "dashboard", href: "/dashboard", icon: ChartColumn, color: "var(--color-accent)", ready: true, pinned: false },
+  { id: "contacts", href: "/contacts", icon: Users, color: "var(--color-app-contacts)", ready: true, pinned: false, rail: false },
 ];
 
 /** Apps shown in the rail and the launcher. */

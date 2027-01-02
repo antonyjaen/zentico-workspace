@@ -203,7 +203,11 @@
     "rail": {
       "moveUp": "Move up",
       "moveDown": "Move down",
-      "hide": "Hide from the rail"
+      "hide": "Hide from the rail",
+      "dragHint": "drag to reorder",
+      "resize": "Resize the bar (double-click: reset)",
+      "pin": "Pin to the bar",
+      "unpin": "Unpin from the bar"
     },
     "mods": {
       "wants": "“{name}” needs your permission to:",
