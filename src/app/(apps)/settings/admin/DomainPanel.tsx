@@ -32,7 +32,7 @@ export function DomainPanel({ domain, records, catchAll, subAddressing, addresse
   const check = useCallback(
     () =>
       start(async () => {
-        const r = await checkDnsAction();
+        const r = await checkDnsAction(domain);
         if (r.ok) {
           setChecks(r.checks);
           setCheckError(null);
@@ -181,7 +181,7 @@ function CatchAll({ domain, catchAll, addresses }: { domain: string; catchAll: s
         className="flex max-w-md gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          run(() => setCatchAllAction(value || null));
+          run(() => setCatchAllAction(domain, value || null));
         }}
       >
         <label htmlFor="adm-catchall-sel" className="sr-only">

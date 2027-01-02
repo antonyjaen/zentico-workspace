@@ -12,6 +12,7 @@ import { Badge, ErrorText, inputClass, primaryBtn, secondaryBtn, dangerBtn, useA
 export type AiUsageView = { email: string; name: string | null; source: "own" | "org"; requests: number; input: number; output: number; lastDay: string };
 
 export function AiPanel({
+  domain,
   keyHint,
   serverKey,
   priceIn,
@@ -21,6 +22,7 @@ export function AiPanel({
   nextMonth,
   usage,
 }: {
+  domain: string;
   /** Last characters of the organization's key, or null when it has none. */
   keyHint: string | null;
   /** The server has a MINIMAX_API_KEY used when the organization has no key of its own. */
@@ -83,7 +85,7 @@ export function AiPanel({
               onSubmit={(e) => {
                 e.preventDefault();
                 key.run(
-                  () => setOrgAiKeyAction(draft),
+                  () => setOrgAiKeyAction(domain, draft),
                   () => {
                     setDraft("");
                     setEditing(false);
@@ -118,7 +120,7 @@ export function AiPanel({
           ) : confirmRemove ? (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2">
               <p className="flex-1 text-[13px] text-ink">{serverKey ? t("removeBodyServer") : t("removeBody")}</p>
-              <button type="button" className={dangerBtn} disabled={key.pending} onClick={() => key.run(() => removeOrgAiKeyAction(), () => setConfirmRemove(false))}>
+              <button type="button" className={dangerBtn} disabled={key.pending} onClick={() => key.run(() => removeOrgAiKeyAction(domain), () => setConfirmRemove(false))}>
                 {t("remove")}
               </button>
               <button type="button" className={secondaryBtn} onClick={() => setConfirmRemove(false)}>
@@ -145,12 +147,12 @@ export function AiPanel({
             {t("usageTitle")}
           </h2>
           <div className="flex items-center gap-1">
-            <Link href={`/settings/admin?tab=ai&month=${prevMonth}`} className="icon-btn h-8 w-8" aria-label={t("prevMonth")} title={t("prevMonth")}>
+            <Link href={`/settings/admin?d=${domain}&tab=ai&month=${prevMonth}`} className="icon-btn h-8 w-8" aria-label={t("prevMonth")} title={t("prevMonth")}>
               <ChevronLeft size={16} aria-hidden />
             </Link>
             <span className="min-w-[9rem] text-center text-[13.5px] text-ink first-letter:uppercase">{monthLabel}</span>
             {nextMonth ? (
-              <Link href={`/settings/admin?tab=ai&month=${nextMonth}`} className="icon-btn h-8 w-8" aria-label={t("nextMonth")} title={t("nextMonth")}>
+              <Link href={`/settings/admin?d=${domain}&tab=ai&month=${nextMonth}`} className="icon-btn h-8 w-8" aria-label={t("nextMonth")} title={t("nextMonth")}>
                 <ChevronRight size={16} aria-hidden />
               </Link>
             ) : (
@@ -220,7 +222,7 @@ export function AiPanel({
           className="mt-3 flex flex-wrap items-end gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            prices.run(() => setOrgAiPricesAction({ priceIn: Number(pin), priceOut: Number(pout) }));
+            prices.run(() => setOrgAiPricesAction(domain, { priceIn: Number(pin), priceOut: Number(pout) }));
           }}
         >
           <div>

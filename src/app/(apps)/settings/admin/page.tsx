@@ -10,6 +10,8 @@ import { DomainPanel } from "./DomainPanel";
 import { GroupsPanel } from "./GroupsPanel";
 import { ListsPanel, type ListView } from "./ListsPanel";
 import { AiPanel } from "./AiPanel";
+import { DomainSwitcher } from "./DomainSwitcher";
+import { manageableDomains, resolveAdminDomain } from "@/lib/admin/tenant";
 import { aiUsage, orgAiOf } from "@/lib/admin/store";
 import { workspaceKeyAvailable } from "@/lib/mcp/hosted";
 
@@ -23,13 +25,15 @@ export async function generateMetadata() {
   return { title: t("title") };
 }
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; month?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; month?: string; d?: string }> }) {
   const session = await requireSession();
   if (!isAdmin(session.email)) notFound();
   const t = await getTranslations("admin");
   const me = session.email.toLowerCase();
-  const domain = me.slice(me.lastIndexOf("@") + 1);
   const sp = await searchParams;
+  // The domain ("tenant") shown: ?d= when it is one they manage, else the last picked, else their own.
+  const domains = await manageableDomains(me);
+  const domain = (sp.d ? await resolveAdminDomain(me, sp.d) : null) ?? (await resolveAdminDomain(me)) ?? domains[0];
   const raw = sp.tab;
   const tab: Tab = (TABS as readonly string[]).includes(raw ?? "") ? (raw as Tab) : "accounts";
 
@@ -54,7 +58,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <ArrowLeft size={17} aria-hidden />
         </Link>
         <h1 className="text-[15px] font-medium text-ink">{t("title")}</h1>
-        <span className="rounded-md border border-line bg-sheet-muted px-1.5 py-0.5 text-[11.5px] font-medium text-ink-mute">{domain}</span>
+        <DomainSwitcher domain={domain} domains={domains} tab={tab} />
       </div>
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl px-5 py-6">
@@ -62,7 +66,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             {TABS.map((k) => (
               <Link
                 key={k}
-                href={`/settings/admin?tab=${k}`}
+                href={`/settings/admin?d=${domain}&tab=${k}`}
                 aria-current={k === tab ? "page" : undefined}
                 className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-[13.5px] transition-colors ${
                   k === tab ? "border-primary font-medium text-ink" : "border-transparent text-ink-mute hover:text-ink"
@@ -105,6 +109,7 @@ async function aiPanel(domain: string, rawMonth: string | undefined): Promise<Re
   const org = orgAiOf(domain);
   return (
     <AiPanel
+      domain={domain}
       keyHint={org.hint}
       serverKey={workspaceKeyAvailable()}
       priceIn={org.priceIn}

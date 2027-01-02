@@ -1,7 +1,7 @@
 "use server";
 
 // Settings → Administration: workspace admins (WORKSPACE_ADMINS) manage the accounts, groups,
-// mailing lists and domain settings of their own email domain on the mail server. Every change is
+// mailing lists and settings of each email domain on the mail server, one domain at a time (lib/admin/tenant.ts). Every change is
 // recorded in the admin audit log (also shown in Settings → Security). Temporary passwords are
 // returned only to the admin who asked, once, and never stored.
 import { revalidatePath } from "next/cache";
@@ -34,6 +34,8 @@ import { audit, setOrgAiKey, setOrgAiPrices } from "@/lib/admin/store";
 import { getSession } from "@/lib/auth";
 import { checkMiniMaxKey, startHostedAgents } from "@/lib/mcp/hosted";
 import { isAdmin } from "@/lib/security/store";
+import { ADMIN_DOMAIN_COOKIE, resolveAdminDomain } from "@/lib/admin/tenant";
+import { cookies } from "next/headers";
 
 export type AdminResult<T = object> = ({ ok: true } & T) | { ok: false; error: AdminErrorCode | "forbidden" | "rejected" | "unreachable" };
 
@@ -43,19 +45,39 @@ const MAX_QUOTA_GB = 10_000;
 
 type Ctx = { email: string; domain: string };
 
-async function adminCtx(): Promise<Ctx | null> {
+/**
+ * The admin and the domain they act on. Actions that create things or change the domain itself pass
+ * the domain the page showed, so a tab left open on another domain can't act on the wrong one;
+ * the rest act on an address or id that is checked to belong to the current domain.
+ */
+async function adminCtx(domain?: unknown): Promise<Ctx | null> {
   const session = await getSession();
   if (!session || !isAdmin(session.email)) return null;
-  const email = session.email.toLowerCase();
-  return { email, domain: email.slice(email.lastIndexOf("@") + 1) };
+  if (domain !== undefined && typeof domain !== "string") return null;
+  const d = await resolveAdminDomain(session.email, domain as string | undefined);
+  return d ? { email: session.email.toLowerCase(), domain: d } : null;
+}
+
+/** Remembers which domain the admin is working on (the page URL carries it too). */
+export async function switchAdminDomainAction(domain: unknown): Promise<AdminResult> {
+  const c = await adminCtx(domain);
+  if (!c) return { ok: false, error: "forbidden" };
+  (await cookies()).set(ADMIN_DOMAIN_COOKIE, c.domain, { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 365 * 86_400 });
+  return { ok: true };
 }
 
 const str = (v: unknown, max = 320) => (typeof v === "string" ? v.slice(0, max) : "");
 const list = (v: unknown, max = 500) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, max).map((x) => x.slice(0, 320)) : []);
 
 /** Runs one admin change: checks the admin, audits the outcome, maps refusals to error codes. */
-async function run<T extends object>(action: string, target: (c: Ctx) => string, fn: (c: Ctx) => Promise<T>, detail?: string): Promise<AdminResult<T>> {
-  const c = await adminCtx();
+async function run<T extends object>(
+  action: string,
+  target: (c: Ctx) => string,
+  fn: (c: Ctx) => Promise<T>,
+  detail?: string,
+  domain?: unknown,
+): Promise<AdminResult<T>> {
+  const c = await adminCtx(domain);
   if (!c) return { ok: false, error: "forbidden" };
   let tgt = c.domain;
   try {
@@ -79,7 +101,7 @@ function notSelf(c: Ctx, email: string) {
 
 /* ------------------------------------------------------------------ accounts */
 
-export async function createAccountAction(localPart: unknown, name: unknown): Promise<AdminResult<{ email: string; password: string }>> {
+export async function createAccountAction(domain: unknown, localPart: unknown, name: unknown): Promise<AdminResult<{ email: string; password: string }>> {
   const local = str(localPart, 64).trim().toLowerCase();
   return run(
     "account_create",
@@ -89,6 +111,7 @@ export async function createAccountAction(localPart: unknown, name: unknown): Pr
       return { email: account.email, password };
     },
     str(name, 120),
+    domain,
   );
 }
 
@@ -159,9 +182,9 @@ export async function deleteAccountAction(email: unknown, confirm: unknown): Pro
 
 /* -------------------------------------------------------------------- groups */
 
-export async function createGroupAction(localPart: unknown, name: unknown): Promise<AdminResult<{ id: string }>> {
+export async function createGroupAction(domain: unknown, localPart: unknown, name: unknown): Promise<AdminResult<{ id: string }>> {
   const local = str(localPart, 64).trim().toLowerCase();
-  return run("group_create", (c) => `${local}@${c.domain}`, async (c) => ({ id: (await createGroup(c.domain, local, str(name, 120))).id }), str(name, 120));
+  return run("group_create", (c) => `${local}@${c.domain}`, async (c) => ({ id: (await createGroup(c.domain, local, str(name, 120))).id }), str(name, 120), domain);
 }
 
 export async function renameGroupAction(id: unknown, name: unknown): Promise<AdminResult> {
@@ -223,13 +246,14 @@ export async function deleteGroupAction(id: unknown, confirm: unknown): Promise<
 
 /* ------------------------------------------------------------- mailing lists */
 
-export async function createListAction(localPart: unknown, name: unknown, recipients: unknown): Promise<AdminResult<{ id: string }>> {
+export async function createListAction(domain: unknown, localPart: unknown, name: unknown, recipients: unknown): Promise<AdminResult<{ id: string }>> {
   const local = str(localPart, 64).trim().toLowerCase();
   return run(
     "list_create",
     (c) => `${local}@${c.domain}`,
     async (c) => ({ id: (await createMailingList(c.domain, local, str(name, 120), list(recipients))).id }),
     str(name, 120),
+    domain,
   );
 }
 
@@ -263,14 +287,14 @@ export async function deleteListAction(id: unknown): Promise<AdminResult> {
 
 /* -------------------------------------------------------------------- domain */
 
-export async function setCatchAllAction(address: unknown): Promise<AdminResult> {
+export async function setCatchAllAction(domain: unknown, address: unknown): Promise<AdminResult> {
   const a = str(address).trim().toLowerCase() || null;
-  return run("domain_catchall", (c) => c.domain, async (c) => (await setCatchAll(c.domain, a), {}), a ?? "off");
+  return run("domain_catchall", (c) => c.domain, async (c) => (await setCatchAll(c.domain, a), {}), a ?? "off", domain);
 }
 
 /** Read-only: the domain's DNS records against public DNS (not audited). */
-export async function checkDnsAction(): Promise<AdminResult<{ checks: DnsCheck[] }>> {
-  const c = await adminCtx();
+export async function checkDnsAction(domain: unknown): Promise<AdminResult<{ checks: DnsCheck[] }>> {
+  const c = await adminCtx(domain);
   if (!c) return { ok: false, error: "forbidden" };
   try {
     return { ok: true, checks: await checkDns((await getDomain(c.domain)).records) };
@@ -282,8 +306,8 @@ export async function checkDnsAction(): Promise<AdminResult<{ checks: DnsCheck[]
 /* ------------------------------------------------------------ assistant (AI) */
 
 /** Sets the organization's MiniMax key for the built-in assistant, once MiniMax accepts it. */
-export async function setOrgAiKeyAction(raw: unknown): Promise<AdminResult<{ hint: string }>> {
-  const c = await adminCtx();
+export async function setOrgAiKeyAction(domain: unknown, raw: unknown): Promise<AdminResult<{ hint: string }>> {
+  const c = await adminCtx(domain);
   if (!c) return { ok: false, error: "forbidden" };
   const key = str(raw, 700).trim();
   const check = await checkMiniMaxKey(key);
@@ -298,15 +322,21 @@ export async function setOrgAiKeyAction(raw: unknown): Promise<AdminResult<{ hin
   return { ok: true, hint: key.slice(-4) };
 }
 
-export async function removeOrgAiKeyAction(): Promise<AdminResult> {
-  return run("ai_key_removed", (c) => c.domain, async (c) => {
-    await setOrgAiKey(c.domain, null, c.email);
-    return {};
-  });
+export async function removeOrgAiKeyAction(domain: unknown): Promise<AdminResult> {
+  return run(
+    "ai_key_removed",
+    (c) => c.domain,
+    async (c) => {
+      await setOrgAiKey(c.domain, null, c.email);
+      return {};
+    },
+    undefined,
+    domain,
+  );
 }
 
 /** Prices (USD per million tokens) used to estimate what the assistant costs. */
-export async function setOrgAiPricesAction(input: { priceIn?: unknown; priceOut?: unknown }): Promise<AdminResult> {
+export async function setOrgAiPricesAction(domain: unknown, input: { priceIn?: unknown; priceOut?: unknown }): Promise<AdminResult> {
   const p = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1000 ? v : null);
   const priceIn = p(input.priceIn);
   const priceOut = p(input.priceOut);
@@ -314,5 +344,5 @@ export async function setOrgAiPricesAction(input: { priceIn?: unknown; priceOut?
     if (priceIn === null || priceOut === null) throw new AdminError("Invalid price.", "invalid");
     setOrgAiPrices(c.domain, priceIn, priceOut, c.email);
     return {};
-  }, `in ${priceIn} / out ${priceOut} USD per 1M tokens`);
+  }, `in ${priceIn} / out ${priceOut} USD per 1M tokens`, domain);
 }

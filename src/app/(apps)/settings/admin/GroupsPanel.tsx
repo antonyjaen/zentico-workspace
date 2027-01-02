@@ -55,7 +55,7 @@ function NewGroup({ domain, onDone }: { domain: string; onDone: () => void }) {
       className="flex flex-col gap-3 rounded-xl border border-line px-4 py-4"
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => createGroupAction(local, name), onDone);
+        run(() => createGroupAction(domain, local, name), onDone);
       }}
     >
       <div className="grid gap-3 sm:grid-cols-2">

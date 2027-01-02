@@ -125,7 +125,7 @@ function NewAccount({ domain, onCancel, onCreated }: { domain: string; onCancel:
       className="flex flex-col gap-3 rounded-xl border border-line px-4 py-4"
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => createAccountAction(address, name), (r) => onCreated({ email: r.email, password: r.password }));
+        run(() => createAccountAction(domain, address, name), (r) => onCreated({ email: r.email, password: r.password }));
       }}
     >
       <p className="text-[14px] font-medium text-ink">{t("new")}</p>

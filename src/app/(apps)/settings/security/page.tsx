@@ -14,6 +14,7 @@ import {
 } from "@/components/security/SecurityPanels";
 import { adminConfigured } from "@/lib/admin/stalwart";
 import { listAudit, rulesOf } from "@/lib/admin/store";
+import { manageableDomains } from "@/lib/admin/tenant";
 import { requireSession } from "@/lib/auth";
 import { unseal } from "@/lib/crypto";
 import { env } from "@/lib/env";
@@ -64,7 +65,7 @@ export default async function SecuritySettingsPage({ searchParams }: { searchPar
     : null;
 
   const domain = session.email.slice(session.email.lastIndexOf("@") + 1).toLowerCase();
-  const agentAdmin: AdminAgentView | null = admin ? { domain, configured: adminConfigured(), rules: rulesOf(domain), audit: listAudit(domain, 100) } : null;
+  const agentAdmin: AdminAgentView | null = admin ? { domain, configured: adminConfigured(), rules: rulesOf(domain), audit: listAudit(await manageableDomains(session.email), 100) } : null;
 
   return (
     <main className="sheet flex min-h-0 flex-1 flex-col">

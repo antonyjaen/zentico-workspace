@@ -62,7 +62,7 @@ function NewList({ domain, onDone }: { domain: string; onDone: () => void }) {
       className="flex flex-col gap-3 rounded-xl border border-line px-4 py-4"
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => createListAction(local, name, recipients), onDone);
+        run(() => createListAction(domain, local, name, recipients), onDone);
       }}
     >
       <div className="grid gap-3 sm:grid-cols-2">

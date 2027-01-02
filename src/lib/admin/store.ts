@@ -139,10 +139,13 @@ export function audit(e: { actor: string; domain: string; action: string; target
     .run(Date.now(), norm(e.actor), norm(e.domain), e.action, e.target.slice(0, 200), e.detail?.slice(0, 500) ?? null, e.ok ? 1 : 0);
 }
 
-export function listAudit(domain: string, limit = 100): AuditEntry[] {
+/** The latest admin actions on one domain or several (an admin who manages them all sees them all). */
+export function listAudit(domain: string | string[], limit = 100): AuditEntry[] {
+  const list = (Array.isArray(domain) ? domain : [domain]).map(norm);
+  if (!list.length) return [];
   return db()
-    .prepare("SELECT * FROM audit WHERE domain = ? ORDER BY id DESC LIMIT ?")
-    .all(norm(domain), limit)
+    .prepare(`SELECT * FROM audit WHERE domain IN (${list.map(() => "?").join(",")}) ORDER BY id DESC LIMIT ?`)
+    .all(...list, limit)
     .map((r) => ({
       id: Number(r.id),
       at: Number(r.at),

@@ -104,6 +104,11 @@ async function domains(): Promise<{ byName: Map<string, string>; byId: Map<strin
   return out;
 }
 
+/** Every domain on the mail server, by name. */
+export async function listDomainNames(): Promise<string[]> {
+  return [...(await domains()).byName.keys()].sort();
+}
+
 async function domainId(domain: string): Promise<string> {
   const id = (await domains()).byName.get(domain.toLowerCase());
   if (!id) throw new AdminError(`The domain ${domain} is not on this mail server.`, "not_found");
