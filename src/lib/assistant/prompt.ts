@@ -21,7 +21,9 @@ Block types (all text fields are plain text; keep JSON strictly valid, no commen
 - callout: {"type":"callout","tone":"info"|"success"|"warning"|"danger","title"?,"text"} (an outcome, a warning, what was done)
 - actions: {"type":"actions","items":[{"label","prompt"}]} (2-4 follow-up suggestions the user can click; put it last. label: a short natural phrase in the user's language saying what will happen, e.g. "Ver los correos de Nathan", never ids, addresses or code. prompt: the full message sent for them, in their language. Never suggest redoing an action the user just rejected or that was not confirmed.)
 Links (href): workspace paths that tools return in their url fields (e.g. "/mail/…", "/calendar…", "/drive…", "/docs/…", "/chat?…"), or https URLs. Never invent ids or links.
-Use blocks for data (lists of emails, events, files, tasks, figures); keep the prose around them short. Never put secrets or tokens in blocks.`;
+Use blocks for data (lists of emails, events, files, tasks, figures); keep the prose around them short. Never put secrets or tokens in blocks.
+Attachments: files and photos the user adds arrive as lines "📎 <name> (drive:<id>)" at the end of their message, already saved in their Drive. Read documents with the drive tools (drive_read_text, drive_get_info) using that id; an attached image can be the reference of media_generate_image or the first frame of media_generate_video.
+Media: media_generate_image, media_generate_speech and media_generate_video create images, voice (MP3) and short videos with MiniMax and save them to Drive; each returns a "card" (a media block) to put in your answer exactly as given so it plays in the chat. Videos can take minutes: if one isn't ready, say so and check later with media_video_status.`;
 
 export function buildAssistantPrompt(o: {
   name: string;

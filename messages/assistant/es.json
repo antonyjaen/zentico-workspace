@@ -86,6 +86,17 @@
       "shownHint": "Cópiala ahora: no se volverá a mostrar. Compártela por un canal privado y pide que la cambien al entrar.",
       "gone": "Esta contraseña ya se mostró o caducó. Pide otra si la necesitas."
     },
-    "suggestionSends": "Enviará: «{prompt}»"
+    "suggestionSends": "Enviará: «{prompt}»",
+    "attach": {
+      "add": "Añadir archivos o fotos",
+      "upload": "Subir archivos",
+      "photo": "Tomar foto",
+      "shoot": "Hacer foto",
+      "cancel": "Cancelar",
+      "cameraError": "No se pudo usar la cámara. Revisa el permiso de cámara del navegador.",
+      "remove": "Quitar {name}",
+      "failed": "No se pudo subir {name}",
+      "only": "Te adjunto estos archivos."
+    }
   }
 }

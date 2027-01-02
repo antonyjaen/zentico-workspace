@@ -335,6 +335,45 @@ function Secret({ b }: { b: Record<string, unknown> }) {
   );
 }
 
+/** Images, audio and video the assistant made (saved in Drive), shown and played inline. */
+function Media({ b }: { b: Record<string, unknown> }) {
+  const items = (Array.isArray(b.items) ? b.items : [])
+    .map((x) => (x && typeof x === "object" ? (x as Record<string, unknown>) : null))
+    .filter((x): x is Record<string, unknown> => !!x && /^[A-Za-z0-9_-]{1,255}$/.test(String(x.id ?? "")))
+    .slice(0, 10)
+    .map((x) => ({ kind: String(x.kind), id: String(x.id), name: str(x.name, 200) }));
+  if (!items.length) return null;
+  const src = (id: string) => `/api/drive/file/${encodeURIComponent(id)}`;
+  const images = items.filter((i) => i.kind === "image");
+  return (
+    <div className="flex flex-col gap-2">
+      {images.length > 0 && (
+        <div className={`grid gap-2 ${images.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+          {images.map((i) => (
+            <a key={i.id} href={src(i.id)} target="_blank" rel="noreferrer" title={i.name} className="block overflow-hidden rounded-xl border border-line">
+              {/* eslint-disable-next-line @next/next/no-img-element -- a Drive file behind the auth proxy */}
+              <img src={src(i.id)} alt={i.name} className="max-h-[480px] w-full bg-sheet-muted object-contain" />
+            </a>
+          ))}
+        </div>
+      )}
+      {items
+        .filter((i) => i.kind === "video")
+        .map((i) => (
+          <video key={i.id} src={src(i.id)} controls playsInline preload="metadata" className="max-h-[480px] w-full rounded-xl border border-line bg-black" />
+        ))}
+      {items
+        .filter((i) => i.kind === "audio")
+        .map((i) => (
+          <div key={i.id} className="flex flex-col gap-1 rounded-xl border border-line bg-sheet-muted px-3 py-2">
+            <span className="truncate text-[12.5px] text-ink-mute">{i.name}</span>
+            <audio src={src(i.id)} controls preload="metadata" className="w-full" />
+          </div>
+        ))}
+    </div>
+  );
+}
+
 function Block({ b, onAction, hideActions }: { b: Record<string, unknown>; onAction?: (prompt: string) => void; hideActions?: boolean }) {
   switch (b.type) {
     case "stats":
@@ -355,6 +394,8 @@ function Block({ b, onAction, hideActions }: { b: Record<string, unknown>; onAct
       return hideActions ? null : <Actions b={b} onAction={onAction} />;
     case "secret":
       return <Secret b={b} />;
+    case "media":
+      return <Media b={b} />;
     default:
       return null;
   }

@@ -26,6 +26,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CHAT_TEXT_MAX, isFinalTurn, type ChatState, type TurnView } from "../widgets/model";
 import { viewerTimeZone } from "../widgets/widgets";
+import { AttachButton, MessageText, PendingAttachments, uploadAttachment, withAttachments, type Attachment } from "./Attachments";
 import { Answer } from "./Zui";
 
 export type SessionView = { id: string; title: string; createdAt: number; updatedAt: number };
@@ -396,6 +397,7 @@ function Conversation({
   const [sending, setSending] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [atts, setAtts] = useState<Attachment[]>([]);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const last = chat.turns[chat.turns.length - 1];
@@ -425,16 +427,31 @@ function Conversation({
     return () => clearTimeout(id);
   }, [flash]);
 
+  /** Adds files to the message: each uploads to Drive right away and shows as a chip. */
+  const addFiles = (files: File[]) => {
+    for (const file of files.slice(0, 10)) {
+      const key = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      setAtts((a) => [...a, { key, name: file.name || "archivo", type: file.type, size: file.size }]);
+      void uploadAttachment(file).then((id) => setAtts((a) => a.map((x) => (x.key === key ? { ...x, id: id ?? undefined, failed: !id } : x))));
+    }
+  };
+  const uploading = atts.some((a) => !a.id && !a.failed);
+  const readyAtts = atts.filter((a) => a.id);
+
   const send = async (raw?: string) => {
-    const text = (raw ?? draft).trim();
-    if (!text || sending || !ready) return;
+    const written = (raw ?? draft).trim();
+    const text = raw === undefined ? withAttachments(written, readyAtts, t("attach.only")) : written;
+    if (!text || sending || !ready || (raw === undefined && uploading)) return;
     setSending(true);
     try {
       const res = await post("/api/dashboard/chat", { text, timeZone: viewerTimeZone(), where: WHERE, ...(sessionId ? { session: sessionId } : {}) });
       if (res.ok) {
         const { turn, session } = (await res.json()) as { turn: TurnView; session: SessionView | null };
         setChat((c) => (c.turns.some((x) => x.id === turn.id) ? c : { ...c, turns: [...c.turns, turn] }));
-        if (raw === undefined) setDraft("");
+        if (raw === undefined) {
+          setDraft("");
+          setAtts([]);
+        }
         if (session && session.id !== sessionId) onCreated(session);
         else if (sessionId) onSent(sessionId);
       } else setFlash(res.status === 412 ? t("needSetup") : t("sendFailed"));
@@ -480,7 +497,20 @@ function Conversation({
         void send();
       }}
     >
-      <div className="flex items-end gap-2 rounded-3xl border border-line-strong bg-sheet px-4 py-3 shadow-sm focus-within:border-ink">
+      <div
+        className="rounded-3xl border border-line-strong bg-sheet px-2 py-2 shadow-sm focus-within:border-ink"
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+        }}
+        onDrop={(e) => {
+          if (!e.dataTransfer.files.length) return;
+          e.preventDefault();
+          addFiles([...e.dataTransfer.files]);
+        }}
+      >
+        <PendingAttachments items={atts} onRemove={(key) => setAtts((a) => a.filter((x) => x.key !== key))} />
+        <div className="flex items-end gap-1.5">
+        <AttachButton disabled={!ready} onFiles={addFiles} />
         <textarea
           id="assistant-input"
           ref={input}
@@ -490,6 +520,12 @@ function Conversation({
           disabled={!ready}
           autoFocus
           onChange={(e) => setDraft(e.target.value)}
+          onPaste={(e) => {
+            const files = [...e.clipboardData.files];
+            if (!files.length) return;
+            e.preventDefault();
+            addFiles(files);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
@@ -498,7 +534,7 @@ function Conversation({
           }}
           placeholder={t("placeholder", { agent: agentName })}
           aria-label={t("placeholder", { agent: agentName })}
-          className="max-h-[40vh] min-h-[24px] flex-1 resize-none self-center overflow-y-auto bg-transparent text-[15px] leading-relaxed text-ink outline-none placeholder:text-ink-mute"
+          className="max-h-[40vh] min-h-[24px] flex-1 resize-none self-center overflow-y-auto bg-transparent px-1 py-1.5 text-[15px] leading-relaxed text-ink outline-none placeholder:text-ink-mute"
         />
         {running && last?.commandId ? (
           <button type="button" onClick={() => cancel(last.commandId!)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink text-sheet" aria-label={t("stop")} title={t("stop")}>
@@ -508,12 +544,13 @@ function Conversation({
           <button
             type="submit"
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-primary-ink transition-opacity disabled:opacity-40"
-            disabled={!draft.trim() || sending || !ready}
+            disabled={(!draft.trim() && !readyAtts.length) || uploading || sending || !ready}
             aria-label={t("send")}
           >
             {sending ? <Loader2 size={16} aria-hidden className="animate-spin" /> : <ArrowUp size={17} aria-hidden />}
           </button>
         )}
+        </div>
       </div>
       <p role={flash ? "alert" : undefined} className={`mt-1.5 text-center text-[11.5px] ${flash ? "text-danger" : "text-ink-mute"}`}>
         {flash ?? t("footer")}
@@ -570,7 +607,7 @@ function Conversation({
                   title={time.format(turn.createdAt)}
                   className="ml-12 max-w-[85%] self-end rounded-3xl bg-primary-soft px-4 py-2.5 text-[15px] whitespace-pre-wrap break-words text-ink"
                 >
-                  {turn.text}
+                  <MessageText text={turn.text} />
                 </div>
                 <div className="flex gap-3">
                   <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border border-line bg-sheet text-ink-soft" aria-hidden>

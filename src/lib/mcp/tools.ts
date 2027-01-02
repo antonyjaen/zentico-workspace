@@ -18,6 +18,7 @@ import { ADMIN_TOOLS } from "./admin-tools";
 import { appUrl, iso, type Tool } from "./kit";
 import { MAIL_TOOLS } from "./mail-tools";
 import { MEETING_STAGE_TOOLS } from "./meeting-tools";
+import { MEDIA_TOOLS } from "./media-tools";
 import { PEOPLE_TOOLS } from "./people-tools";
 import { TASK_TOOLS } from "./task-tools";
 import { UI_TOOLS } from "./ui-tools";
@@ -47,6 +48,7 @@ const TOOLS: Tool[] = [
   ...BOOKING_TOOLS,
   ...PEOPLE_TOOLS,
   ...DRIVE_TOOLS,
+  ...MEDIA_TOOLS,
   ...DESIGN_TOOLS,
   ...CHAT_TOOLS,
   ...TASK_TOOLS,

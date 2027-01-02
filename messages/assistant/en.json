@@ -86,6 +86,17 @@
       "shownHint": "Copy it now: it won't be shown again. Share it privately and ask them to change it after signing in.",
       "gone": "This password was already shown or has expired. Ask for a new one if needed."
     },
-    "suggestionSends": "Sends: “{prompt}”"
+    "suggestionSends": "Sends: “{prompt}”",
+    "attach": {
+      "add": "Add files or photos",
+      "upload": "Upload files",
+      "photo": "Take photo",
+      "shoot": "Take photo",
+      "cancel": "Cancel",
+      "cameraError": "The camera couldn't be used. Check the browser's camera permission.",
+      "remove": "Remove {name}",
+      "failed": "Couldn't upload {name}",
+      "only": "Here are these files."
+    }
   }
 }

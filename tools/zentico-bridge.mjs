@@ -112,7 +112,7 @@ function parseDuration(v, fallbackMs) {
   return Math.max(10_000, Math.min(2 * 3_600_000, ms));
 }
 
-const DEFAULT_API_TOOLS = "whoami,mail_,calendar_,contacts_,directory_,drive_,docs_,design_,chat_,tasks_,meet,whiteboard_";
+const DEFAULT_API_TOOLS = "whoami,mail_,calendar_,contacts_,directory_,drive_,docs_,design_,chat_,tasks_,meet,whiteboard_,media_";
 const FAKE_TOKEN = `zwmcp_${"x".repeat(43)}`;
 
 /** Validated settings from the command line (throws with a readable message). */

@@ -44,7 +44,7 @@ const MAX_STEPS = 20;
 const TOOL_TIMEOUT_MS = 180_000;
 const RUN_TIMEOUT_MS = 15 * 60_000;
 /** The bridge's default API-mode tools (DEFAULT_API_TOOLS in tools/zentico-bridge.mjs). */
-const TOOL_PREFIXES = ["whoami", "mail_", "calendar_", "contacts_", "directory_", "drive_", "docs_", "design_", "chat_", "tasks_", "meet", "whiteboard_"];
+const TOOL_PREFIXES = ["whoami", "mail_", "calendar_", "contacts_", "directory_", "drive_", "docs_", "design_", "chat_", "tasks_", "meet", "whiteboard_", "media_"];
 
 export const MINIMAX_BASE_URL = BASE_URL;
 
@@ -83,7 +83,7 @@ export const workspaceKeyAvailable = (email?: string) => workspaceKey() !== "" |
 export const hostedAvailable = (email?: string) => workspaceKeyAvailable(email) || (!!email && modelKeyOf(email) !== null);
 
 /** The key a user's commands run with: their own when they saved one, else their organization's, else the server's. */
-async function apiKeyFor(email: string): Promise<{ key: string; source: UsageSource }> {
+export async function apiKeyFor(email: string): Promise<{ key: string; source: UsageSource }> {
   const own = modelKeyOf(email);
   if (own) {
     const key = await unseal<string>(own.sealed);
