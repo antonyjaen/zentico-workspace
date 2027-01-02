@@ -9,7 +9,6 @@ import { DomainPanel } from "./DomainPanel";
 import { GroupsPanel } from "./GroupsPanel";
 import { ListsPanel, type ListView } from "./ListsPanel";
 import { AiPanel } from "./AiPanel";
-import { DomainSwitcher } from "./DomainSwitcher";
 import { adminIdentity, manageableDomains, resolveAdminDomain } from "@/lib/admin/tenant";
 import { aiUsage, orgAiOf } from "@/lib/admin/store";
 import { workspaceKeyAvailable } from "@/lib/mcp/hosted";
@@ -58,7 +57,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <ArrowLeft size={17} aria-hidden />
         </Link>
         <h1 className="text-[15px] font-medium text-ink">{t("title")}</h1>
-        <DomainSwitcher domain={domain} domains={domains} tab={tab} />
+        <span className="rounded-md border border-line bg-sheet-muted px-1.5 py-0.5 text-[11.5px] font-medium text-ink-mute">{domain}</span>
       </div>
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl px-5 py-6">

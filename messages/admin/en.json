@@ -192,11 +192,6 @@
       "priceIn": "Input (USD / 1M)",
       "priceOut": "Output (USD / 1M)",
       "pricesSave": "Save prices"
-    },
-    "switcher": {
-      "label": "Domain: {domain}. Switch domain",
-      "list": "Domains",
-      "yours": "Yours"
     }
   }
 }

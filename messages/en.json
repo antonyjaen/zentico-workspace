@@ -35,7 +35,12 @@
     "theme": "Theme",
     "themeLight": "Light",
     "themeDark": "Dark",
-    "themeSystem": "System"
+    "themeSystem": "System",
+    "tenant": {
+      "label": "Workspace: {domain}. Switch domain",
+      "yours": "Your accounts",
+      "adminOnly": "Administer another domain"
+    }
   },
   "account": {
     "menu": "Account",

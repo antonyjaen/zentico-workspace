@@ -35,7 +35,12 @@
     "theme": "Tema",
     "themeLight": "Claro",
     "themeDark": "Oscuro",
-    "themeSystem": "Sistema"
+    "themeSystem": "Sistema",
+    "tenant": {
+      "label": "Espacio: {domain}. Cambiar de dominio",
+      "yours": "Tus cuentas",
+      "adminOnly": "Administrar otro dominio"
+    }
   },
   "account": {
     "menu": "Cuenta",
